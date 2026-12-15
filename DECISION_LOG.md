@@ -180,5 +180,10 @@ SUPERSEDED.
   database `ai-studio-systemcommanderp-…` (no collections, seen in the console 2026-12-15),
   then create `(default)`. If Firebase still asks for Blaze after that, this entry falls
   back to Supabase (the Director's stated fallback) and is amended.
+- **Result 2026-12-15 (Director approved "Da, obriši je"):** the AI Studio database was
+  confirmed empty (`listCollectionIds` → `[]`) and deleted with the CLI. `(default)` was then
+  created with the CLI on Spark at no cost: Standard edition, Native mode, `europe-west2`,
+  delete protection ENABLED (read back). The free path works; Supabase is not needed.
+  Rules dry run: `firestore.rules` compiles.
 
 
