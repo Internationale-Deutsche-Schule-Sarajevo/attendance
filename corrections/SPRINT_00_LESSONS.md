@@ -38,7 +38,16 @@ Date: 2026-12-15
   `IDSS123a` again. Owner sign-in to a second account goes through an InPrivate window
   (E-12).
 
+- I told the Director that creating `(default)` in the console is free on Spark without
+  checking it; the console refused (Blaze needed for a second database in a project that
+  AI Studio had already provisioned). Platform plan facts are verified before they reach
+  an owner step (M-4 v1.9.0, repeated violation).
+- The Director rejects any paid plan (DL-015). Ask the budget question before planning a
+  mandate that names paid-plan services (Cloud Functions, Secret Manager).
+
 ## Commander Improvement Candidates
+- Bootstrap Step 2 could ask "Is any paid plan acceptable?" — the Phase B mandate assumed
+  Blaze-only services and cost a planning round when the answer was no.
 - Commander probes of platform config should name the allowlist of fields to print; a
   whole-object dump of an auth config exposes signing keys.
 - `initial_instructions.md` Step 3 assumes a new `IDSS123a/web-app-[naziv]` repository and

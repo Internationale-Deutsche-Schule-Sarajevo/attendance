@@ -150,5 +150,35 @@ SUPERSEDED.
   - `(default)` database creation through the API answered 403 "requires billing"; the
     owner creates it in the Firebase Console (free on the Spark plan), Standard edition,
     location `europe-west2`, production mode.
+  - **Correction 2026-12-15:** the console also refuses: "Add database — Available with
+    an upgrade to the Blaze plan", because the project already holds the AI Studio
+    database. "Free on Spark" above was not verified and was wrong (M-4).
+
+## DL-015 — Zero cost only; Blaze is rejected
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (Director): "Samo besplatna opcija dolazi u
+  obzir. Ako ne može Firebase, nađi drugu bazu koja je besplatna. Ako baš mora, onda Supabase."
+- **Supersedes:** the Blaze precondition of DL-008. Order of preference set by the Director:
+  Firebase free (Spark) → another free database → Supabase.
+- **Verified live (official docs, 2026-12-15):** Cloud Functions deployment requires Blaze
+  ("Upgrade your project to the pay-as-you-go Blaze pricing plan…", firebase.google.com/docs/functions;
+  every Functions row on firebase.google.com/pricing is "Not applicable" for Spark).
+  Firestore, Auth and Hosting have Spark allowances (Firestore Standard 1 GiB; Hosting
+  10 GB / 360 MB per day). The docs are silent on whether Spark may create `(default)` once
+  the AI Studio database is gone. App Check for web lists only reCAPTCHA Enterprise
+  (10,000 assessments/month free); its plan requirement is undocumented — probe before use (E-38).
+- **Consequence (ACA decision, M-16):** Firebase stays for Auth, Firestore and Hosting on
+  Spark. The trusted QR endpoints (token, validate, transactional writes) move from Cloud
+  Functions to a free serverless function on Vercel Hobby (Commander DL-017; the school
+  already has a Vercel team), using the Firebase Admin SDK with a service-account key held
+  only in Vercel's encrypted environment. Everything else in DL-008 stands (transaction,
+  replay store, rules lockdown).
+- **Why not Supabase first:** the Director ranks it last; its built-in e-mail sender is
+  rate-limited to a few messages per hour on the free tier (staff verification and
+  sign-in links need a separate SMTP service), and moving means rewriting the data layer,
+  the rules and authentication. Firebase sends these e-mails at no cost.
+- **Precondition (OPEN, Director):** free the database slot by deleting the empty AI Studio
+  database `ai-studio-systemcommanderp-…` (no collections, seen in the console 2026-12-15),
+  then create `(default)`. If Firebase still asks for Blaze after that, this entry falls
+  back to Supabase (the Director's stated fallback) and is amended.
 
 
