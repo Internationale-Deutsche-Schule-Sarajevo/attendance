@@ -22,8 +22,8 @@ Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; template text still E
 | 6 | Hygiene (`.gitattributes`, package cleanup) | done |
 | 7 | CI | done, green |
 | 8 | First commit and push | done (`eb0ecac`) |
-| 9 | Deploy rules + indexes | dry run OK; waiting for the Director's go |
-| 10 | First administrator | waiting for item 9 |
+| 9 | Deploy rules + indexes | done 2026-12-15 22:04 UTC; live ruleset read back = local file (24,609 chars, `@idss.ba` only) |
+| 10 | First administrator | app running locally (`npm run dev`, http://localhost:3000); waiting for the Director's sign-up + console promotion |
 | — | Firebase auth: Google off, Bosnian templates | Google off; templates partly (DL-014) |
 
 ## Checks on `eb0ecac` (local)
@@ -31,6 +31,7 @@ Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; template text still E
 guard clean · `npm audit`: 1 high (`xlsx`, Sprint 03 scope), 4 moderate (build tooling).
 
 ## Waiting on
-- Director: go for the rules deploy (item 9).
+- Director: sign up with his `@idss.ba` address and set `role: "admin"` in the console
+  (`docs/KORACI_DIREKTORA.md`).
 - Zero cost only (DL-015): no Blaze. QR endpoints go to Vercel Hobby in Sprint 02.
 - Director / management / legal counsel (before S05): DL-012 (a)–(e).
