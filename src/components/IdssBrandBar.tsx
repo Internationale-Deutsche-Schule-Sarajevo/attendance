@@ -1,6 +1,20 @@
 import { useState } from 'react';
 
 export const IDSS_LOGO_PATH = '/assets/aistudio/IDSS_Logo_RGB_Primarna_verzija_54b4cc05.png';
+/** White IDSS emblem on a transparent background (Director, 2026-12-16); needs a dark tile. */
+export const IDSS_EMBLEM_WHITE_PATH = '/IDSS_LOGO_TRANS.png';
+
+/** The white IDSS emblem on a school-blue tile, used in the admin dashboard sidebar. */
+export function IdssEmblemTile({ className = '' }: { className?: string }) {
+  return (
+    <div
+      className={`flex items-center justify-center rounded-md bg-[#035EA1] ${className}`}
+      aria-hidden="true"
+    >
+      <img src={IDSS_EMBLEM_WHITE_PATH} alt="" className="h-3/4 w-3/4 object-contain" />
+    </div>
+  );
+}
 
 export function IdssAccentStripe({ className = '' }: { className?: string }) {
   return (

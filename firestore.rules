@@ -336,7 +336,9 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          isAdmin()
+          // S01 G5: an admin cannot change own role or active flag (no self-lockout).
+          (isAdmin() && (employeeId != request.auth.uid
+            || (incoming().role == existing().role && incoming().active == existing().active)))
           || (
             isOwner(employeeId)
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])

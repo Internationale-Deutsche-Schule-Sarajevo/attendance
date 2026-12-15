@@ -5,6 +5,9 @@
   staff clock in like anyone else; the rule was right, the expectation was wrong. Check
   the business role before calling a refusal "secure".
 
+- The admin dashboard let the only administrator demote himself (Phase A). The rules allowed it, so no rules test could flag it: the matrix tested other people's rows, not one's own. Self-targeted writes are a separate axis of the E-20 matrix.
+- A stopped background `npm run dev` left its child `tsx server.ts` holding port 3000; the restart failed silently and curl kept hitting the old server. Stop the child by PID (checked by command line).
+
 ## Gotchas Discovered
 - `firebase-tools` as a devDependency pulls a high `tar` advisory and 14 moderate ones into
   `npm audit`; the mandate requires 0 high. Run it with a pinned `npx -y firebase-tools@X`

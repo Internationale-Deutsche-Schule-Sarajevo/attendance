@@ -72,6 +72,12 @@ describe('employees — updates', () => {
     await seed(REC, dailyRecord('empA', {}, SEEDED_AT));
     await assertFails(getDoc(doc(db('employeeA'), REC)));
   });
+  it('G5: admin cannot change own role or deactivate self, but can edit own name', async () => {
+    const own = doc(db('admin'), 'employees/admin1');
+    await assertFails(updateDoc(own, { role: 'management', updatedAt: now() }));
+    await assertFails(updateDoc(own, { active: false, updatedAt: now() }));
+    await assertSucceeds(updateDoc(own, { personCategory: 'UPRAVA', fullName: 'Direktor', updatedAt: now() }));
+  });
   it('admin cannot rewrite uid or createdAt', async () => {
     const adminView = doc(db('admin'), 'employees/empA');
     await assertFails(updateDoc(adminView, { uid: 'empZ', updatedAt: now() }));

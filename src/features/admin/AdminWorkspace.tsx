@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { IdssBauhausMosaic } from '../../components/IdssBrandBar';
+import { IdssEmblemTile } from '../../components/IdssBrandBar';
 import {
   computePresenceFromQrEvents,
   formatIsoToSarajevoDateTime,
@@ -268,7 +268,7 @@ export function AdminWorkspace({
       {/* Desktop Edge Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:sticky lg:top-20 rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
-          <IdssBauhausMosaic className="w-10 h-10 shrink-0" />
+          <IdssEmblemTile className="w-10 h-10 shrink-0" />
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#035EA1]">
               Uprava i evidencija
@@ -802,7 +802,12 @@ export function AdminWorkspace({
                         </td>
                         <td className="py-2.5 pr-3">
                           <select
-                            disabled={isReadOnlyManagement}
+                            disabled={isReadOnlyManagement || emp.uid === currentUser.uid}
+                            title={
+                              emp.uid === currentUser.uid
+                                ? 'Vlastitu ulogu ne možete mijenjati. Ulogu mijenja drugi administrator.'
+                                : undefined
+                            }
                             value={emp.role}
                             onChange={(e) => {
                               setActionError(null);

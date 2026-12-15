@@ -27,7 +27,7 @@ Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; Firebase's own `bs` t
 | — | Firebase auth: Google off, Bosnian templates | Google off; templates partly (DL-014) |
 
 ## Rules tests
-`npm run test:rules`: 307 passed + 2 known gaps pinned (G2, G3 → S02); G1, G4 closed and deployed 2026-12-16; CI job `rules-tests` green.
+`npm run test:rules`: 308 passed + 2 known gaps pinned (G2, G3 → S02); G1, G4, G5 closed and deployed 2026-12-16; CI job `rules-tests` green.
 
 ## Checks on `eb0ecac` (local)
 `npm run lint` 0 errors · `npm run build` 0 errors · `npm run lint:rules` 0 errors ·

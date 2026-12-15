@@ -9,3 +9,5 @@
 [2026-12-15] [S00] First administrator promoted in the Firebase Console
 [2026-12-16] [S01] Executable Firestore rules suite on the emulator (305 checks + 4 pinned gaps), CI job rules-tests
 [2026-12-16] [S01] Rules: active account requires an existing profile (G1); connection probe @idss.ba only (G4); deployed
+[2026-12-16] [S01] Admin can no longer change own role or deactivate self (G5, rules + UI); deployed
+[2026-12-16] [UI] Dashboard sidebar emblem replaced with the white IDSS emblem on a school-blue tile
