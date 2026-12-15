@@ -217,7 +217,7 @@ SUPERSEDED.
   `tests/rules/known-gaps.test.ts`.
 
 ## DL-018 — Correction of DL-015: QR endpoints on Cloudflare Workers Free, not Vercel Hobby
-- **Date:** 2026-12-16 — **Status:** PROPOSED (with Sprint 02)
+- **Date:** 2026-12-16 — **Status:** ACCEPTED (Director approved Sprint 02)
 - **Correction (M-4):** DL-015 chose Vercel Hobby without reading its terms. Vercel Terms
   of Service §4: "You shall only use the Services under a Hobby plan for your personal or
   non-commercial use." A private school's staff system is organisational use, so Hobby is

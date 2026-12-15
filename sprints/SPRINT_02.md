@@ -1,6 +1,6 @@
 # SPRINT 02 — QR trust boundary on the server (zero cost)
 
-**Status:** PROPOSED — waiting for the Director's approval
+**Status:** APPROVED 2026-12-16 ("Odobravam S02") — in progress
 **Roadmap:** `docs/PHASE_B_ROADMAP.md` (mandate item 3) · **Platform:** DL-018
 
 ## Goal
