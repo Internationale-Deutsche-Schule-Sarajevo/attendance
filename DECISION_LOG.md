@@ -197,6 +197,9 @@ SUPERSEDED.
 - **Decision:** public-facing name → "Attendance" (Director, Firebase Console → Project
   settings); support e-mail → the school account; the Phase A private account is removed
   from the project IAM (ACA, on the Director's explicit go — a permission change).
+- **Result 2026-12-15:** Director's go ("Da, ukloni ga"). `setIamPolicy` with etag removed the
+  account from its one binding (`roles/owner`); read-back: absent; the only human owner is
+  the school account idsssarajevo. The public-facing name is the Director's console step.
 - **E-mail language:** Firebase sends the `bs` locale text in Latin script with
   Croatian-leaning wording ("e-adresa", "Zahvaljujemo"); body edits are blocked on Spark
   (DL-014). Accepted as is unless the Director objects.
