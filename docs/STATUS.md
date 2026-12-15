@@ -27,13 +27,13 @@ Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; Firebase's own `bs` t
 | — | Firebase auth: Google off, Bosnian templates | Google off; templates partly (DL-014) |
 
 ## Rules tests
-`npm run test:rules`: 305 passed + 4 known gaps pinned (G1–G4); CI job `rules-tests` green.
+`npm run test:rules`: 307 passed + 2 known gaps pinned (G2, G3 → S02); G1, G4 closed and deployed 2026-12-16; CI job `rules-tests` green.
 
 ## Checks on `eb0ecac` (local)
 `npm run lint` 0 errors · `npm run build` 0 errors · `npm run lint:rules` 0 errors ·
 guard clean · `npm audit`: 1 high (`xlsx`, Sprint 03 scope), 4 moderate (build tooling).
 
 ## Waiting on
-- Director: go for the G1+G4 rule fix (SPRINT_01 findings); public-facing name "Attendance" in the console.
+- Director: public-facing name "Attendance" in the console.
 - Zero cost only (DL-015): no Blaze. QR endpoints go to Vercel Hobby in Sprint 02.
 - Director / management / legal counsel (before S05): DL-012 (a)–(e).

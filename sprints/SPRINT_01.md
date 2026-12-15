@@ -44,10 +44,10 @@ to Cloud Functions. S02 needs the Director once: confirm the school's Vercel acc
 
 | # | Gap (secure behaviour the Phase A rules do not enforce) | Risk | Owner |
 |---|---|---|---|
-| G1 | A verified `@idss.ba` account **without** an employee profile counts as "active" and can write QR events and daily records | low: the app creates the profile first, but a script could skip it | fix proposed now (one-line rule change + deploy, needs the Director's go) |
+| G1 | A verified `@idss.ba` account **without** an employee profile counts as "active" and can write QR events and daily records | low: the app creates the profile first, but a script could skip it | CLOSED 2026-12-16 — Director: "Da, ispravi G1 i G4"; deployed, read back |
 | G2 | An employee can type own `workStart` / `workEnd` / `totalWorkingMinutes` in an unverified daily record | high: violates "never unverified manual time entry" | S02 — server-only daily-record sync |
 | G3 | An employee can write a QR event with a self-made time and signature | high: the core trust problem of Phase A | S02 — server-only QR endpoints (DL-015) |
-| G4 | Any signed-in account (any domain) can read the `test/connection` probe | negligible (empty probe) | fix proposed now, together with G1 |
+| G4 | Any signed-in account (any domain) can read the `test/connection` probe | negligible (empty probe) | CLOSED 2026-12-16 — deployed with G1 |
 
 Each gap is pinned in `tests/rules/known-gaps.test.ts` with `it.fails`: the suite stays green
 while the gap is open and turns red the day it is closed (then the marker is removed).
@@ -88,7 +88,7 @@ New rules suggested by this sprint:     pin known security gaps with an expected
 - **Completed:** executable rules suite (`tests/rules/`, `npm run test:rules`), CI job
   `rules-tests`, mutation check, four gaps found and pinned; descriptive
   `firestore.rules.test.ts` removed.
-- **Not completed:** G1 + G4 rule fix — waits for the Director's go (rule deploy).
+- **Not completed:** — (G1 + G4 closed and deployed 2026-12-16 after the close-out).
 - **Risks:** G2 and G3 stay open until S02; staff are not invited before then.
 - **Technical debt:** emulator on JDK 21 — firebase-tools 16 will need JDK 25 (CI pins 21).
 - **Next sprint:** S02 — QR trust boundary on a free Vercel Hobby function (DL-015).

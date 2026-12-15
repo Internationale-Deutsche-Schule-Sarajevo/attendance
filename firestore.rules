@@ -48,11 +48,11 @@ service cloud.firestore {
         && request.auth.token.email.matches('.*@idss\\.ba$');
     }
 
+    // S01 G1: an account counts as active only once its employee profile exists and is active.
     function isActiveAccount() {
-      return isAuthorizedDomain() && (
-        !exists(/databases/$(database)/documents/employees/$(request.auth.uid))
-        || get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true
-      );
+      return isAuthorizedDomain()
+        && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
     }
 
     function isAdmin() {
@@ -303,8 +303,9 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     // Startup connection test doc
+    // S01 G4: connection probe readable only by verified @idss.ba accounts.
     match /test/connection {
-      allow get: if isSignedIn();
+      allow get: if isAuthorizedDomain();
       allow list, create, update, delete: if false;
     }
 

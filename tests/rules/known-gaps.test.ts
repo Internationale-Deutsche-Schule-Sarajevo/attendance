@@ -13,7 +13,7 @@ import { DATE_KEY, dailyRecord, now, qrEvent } from './fixtures';
 useRulesEnvironment();
 
 describe('known gaps (closed in later sprints)', () => {
-  it.fails('G1: an account without an employee profile cannot write attendance data', async () => {
+  it('G1: an account without an employee profile cannot write attendance data', async () => {
     await assertFails(setDoc(doc(db('newcomer'), 'qr_events/ev-n'), qrEvent('ev-n', 'new1')));
     await assertFails(setDoc(doc(db('newcomer'), `daily_records/new1_${DATE_KEY}`), dailyRecord('new1')));
   });
@@ -40,7 +40,7 @@ describe('known gaps (closed in later sprints)', () => {
     );
   });
 
-  it.fails('G4: a non-@idss.ba account cannot read the connection probe', async () => {
+  it('G4: a non-@idss.ba account cannot read the connection probe', async () => {
     await seed('test/connection', { ok: true });
     await assertFails(getDoc(doc(db('outsider'), 'test/connection')));
   });

@@ -27,8 +27,8 @@ const EVERYONE: Who[] = ['anonymous', ...(Object.keys(USERS) as UserKey[])];
 
 /** Owner-scoped collections: A, management and admin read A's document; nobody else. */
 const OWNER_READERS: Who[] = ['employeeA', 'management', 'admin'];
-/** Active accounts (a verified @idss.ba account with no profile yet counts as active). */
-const ACTIVE: Who[] = ['newcomer', 'employeeA', 'employeeB', 'management', 'admin'];
+/** Active accounts: verified @idss.ba with an active profile (G1: a newcomer without one is not). */
+const ACTIVE: Who[] = ['employeeA', 'employeeB', 'management', 'admin'];
 
 interface Target {
   collection: string;
