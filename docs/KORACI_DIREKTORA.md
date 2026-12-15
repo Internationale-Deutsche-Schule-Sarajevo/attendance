@@ -1,30 +1,26 @@
 # Koraci direktora — Sprint 00 (IDSS Attendance)
 
-Stanje 15.12.2026 (provjereno uživo):
-- Repozitorij ostaje javan, IDSS123a se ne dodaje — dogovoreno (DL-013).
-- Firebase CLI je prijavljen školskim Gmail računom idsssarajevo — gotovo.
-- Prijava Email/Lozinka i Email link je uključena — gotovo.
-- Šabloni e-maila: ACA ih postavlja na bosanski sam, nakon odobrenja Sprinta 00.
+Završeno 15.12.2026: GitHub prijava vlasničkim računom ✔, Firebase CLI ✔,
+Email/Lozinka + Email link ✔, Google prijava isključena ✔.
 
 ---
 
-## Jedini preostali korak — GitHub prijava vlasničkim računom (jednom)
+## Korak 1 — Napraviti bazu `(default)` u Firebase Console (besplatno)
 
-Da bih mogao slati kod u repozitorij bez dodavanja IDSS123a, na ovom računaru
-GitHub alat treba jednom prijaviti računom **Internationale-Deutsche-Schule-Sarajevo**.
+Bazu ne mogu napraviti ja: Firebase to kroz alat dozvoljava samo projektima sa
+uključenim plaćanjem, a kroz Console je besplatno.
 
-1. Otvorite PowerShell.
-2. Kopirajte i pokrenite tačno ovu komandu:
+1. Otvorite: https://console.firebase.google.com/project/attendance-a35ad/firestore
+2. Kliknite **Create database**. Ako vidite listu sa bazom
+   `ai-studio-systemcommanderp-…`, nju **ne dirajte** — kliknite dugme **Create database**
+   iznad liste.
+3. Ako se nudi izbor izdanja, odaberite **Standard edition** (ne „Enterprise edition“).
+4. **Database ID** ostavite prazno ili `(default)`.
+5. **Location**: odaberite **europe-west2 (London)**. Ovo se kasnije ne može promijeniti.
+6. Odaberite **Start in production mode** (ne „test mode“) → **Create**.
 
-   ```powershell
-   gh auth login --hostname github.com --git-protocol https --web
-   ```
-3. Na pitanje „Authenticate Git with your GitHub credentials?“ odgovorite **Y**.
-4. PowerShell pokaže kod od 8 znakova (npr. `ABCD-1234`) — zapamtite ga i pritisnite Enter.
-5. U pregledniku koji se otvori **provjerite gore desno da ste prijavljeni kao
-   Internationale-Deutsche-Schule-Sarajevo** (ne IDSS123a). Ako niste, odjavite se i
-   prijavite tim računom.
-6. Upišite kod iz tačke 4 → **Continue** → **Authorize github**.
+Uspjeh: u listi baza pojavi se `(default)` sa lokacijom `europe-west2`.
+Ako bilo koji naziv na ekranu izgleda drugačije, zastanite i pošaljite mi snimak ekrana.
 
-Uspjeh: u PowerShell-u piše „Logged in as Internationale-Deutsche-Schule-Sarajevo“.
-Račun IDSS123a ostaje prijavljen pored njega; ništa se ne briše.
+Kad napišete „Baza gotova“, provjeravam je i šaljem Vam tačnu komandu za deploy
+sigurnosnih pravila na odobrenje.
