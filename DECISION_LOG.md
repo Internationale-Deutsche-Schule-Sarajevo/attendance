@@ -215,3 +215,17 @@ SUPERSEDED.
   `demo-attendance-rules`, so they cannot reach production. CI job `rules-tests` (JDK 21).
 - **Known gaps** G1–G4 are listed in `sprints/SPRINT_01.md` and pinned in
   `tests/rules/known-gaps.test.ts`.
+
+## DL-018 — Correction of DL-015: QR endpoints on Cloudflare Workers Free, not Vercel Hobby
+- **Date:** 2026-12-16 — **Status:** PROPOSED (with Sprint 02)
+- **Correction (M-4):** DL-015 chose Vercel Hobby without reading its terms. Vercel Terms
+  of Service §4: "You shall only use the Services under a Hobby plan for your personal or
+  non-commercial use." A private school's staff system is organisational use, so Hobby is
+  not allowed; Pro costs money (Director: zero cost only).
+- **Decision:** Cloudflare Workers Free — no commercial-use restriction on its pricing and
+  limits pages; 100,000 requests/day (a school day needs a few hundred); 10 ms CPU per
+  request, so the Worker uses Web Crypto and the Firestore REST API instead of
+  `firebase-admin` (which needs Node and more CPU). Firebase Auth, Firestore and Hosting
+  stay on Spark. Supabase stays the last-resort fallback.
+- **Secrets:** service-account key and `QR_HMAC_SECRET` only as Cloudflare secrets; never in
+  git, logs or the client bundle.
