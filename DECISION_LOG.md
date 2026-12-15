@@ -1,0 +1,154 @@
+# DECISION_LOG.md — IDSS Attendance
+
+Zapis arhitektonskih i procesnih odluka u skladu sa System Commander v1.11.0 (pravilo M-16).
+
+DL-001 … DL-006 were written in Phase A (Google AI Studio) in Bosnian and are kept
+verbatim (private addresses redacted). From DL-007 on (Phase B, Claude Code) entries
+are in English per Commander. Status markers: ACCEPTED, OPEN (waits on the Director),
+SUPERSEDED.
+
+---
+
+## DL-001 — Odstupanje od podrazumijevanog Commander stacka (M-16)
+- **Datum:** 2026-12-15
+- **Odluka:** Umjesto podrazumijevanog Commander stacka (Next.js + Supabase + Vercel), aplikacija koristi **React 19 + Vite + Express (`server.ts`) + Firebase (Auth, Firestore, Security Rules)** u skladu sa obavezujućim SMP-om (Sekcija 12) i AI Studio izvršnim okruženjem.
+- **Posljedica:** Sva autorizacija i izolacija podataka provode se kroz `firestore.rules` (Eight Pillars), a serverska verifikacija QR tokena kroz `server.ts` u Fazi A.
+
+## DL-002 — Pouzdani QR potpis i serversko vrijeme (Faza A vs. Faza B)
+- **Datum:** 2026-12-15
+- **Odluka:** U Fazi A (Google AI Studio prototip), dinamički HMAC-SHA256 QR tokeni (`GET /api/qr/token`) i validacija sa autoritativnim UTC vremenom (`POST /api/qr/validate`, uz verifikaciju Firebase ID tokena preko Google javnih x509 certifikata) izvršavaju se u `server.ts`. U Fazi B (Claude Code), ove rute treba prenijeti u **Cloud Functions for Firebase** uz atomski upis direktno iz serverske funkcije i aktivaciju **Firebase App Check**.
+- **Rizik / napomena:** `firestore.rules` već sada zahtijevaju `serverTimestamp == request.time`, a `server.ts` sprječava manipulaciju klijentskim satom.
+
+## DL-003 — Inicijalni administrator za Fazu A validaciju
+- **Datum:** 2026-12-15
+- **Odluka:** Pored institucionalne domene `@idss.ba`, u `firestore.rules`, `server.ts` i `src/lib/firebase/client.ts` privremeno je uključen inicijalni vlasnički račun projekta (`privatni Gmail račun vlasnika (DL-003)`, uz obavezan `email_verified == true`) kako bi vlasnik mogao testirati administrativni dio prije produkcijskog uključivanja isključivo `@idss.ba` računa.
+- **Obaveza prije produkcije (Faza B):** Ukloniti izuzetak za `@gmail.com` nakon što se prvom `@idss.ba` administratoru dodijeli `role: "admin"`.
+
+## DL-004 — Verifikacija referentne sveske `IDSS_Attendance_USTAV_regulatorni_XLSX_v2.xlsx`
+- **Datum:** 2026-12-15
+- **Odluka:** Preuzeta i parsirana sveska `IDSS_Attendance_USTAV_regulatorni_XLSX_v2.xlsx` (12 listova: `00_UVOD` – `11_SIFRARNIK`). Potvrđena je podudarnost modela `daily_records` sa `03_DNEVNA_EVIDENCIJA` (30 kolona), `qr_events` sa `04_QR_DOGADJAJI` i `monthly_deliveries` sa `09_DOSTAVA_KOPIJA`. Zabilježena su otvorena pitanja za Fazu B: Član 9(1)–9(2) (`10_MAPA_PROPISA`: „Potrebna PWA specifikacija“ za dnevni raspored i dnevno zatvaranje), odvojeni obrasci za `01_RADNICI` (24 podatka, izvan opsega Attendance-only PWA osim ako pravna služba drugačije ne odluči), `02_DRUGA_LICA` (11 podataka), `05_NORMIRANI_RAD`, `06_IZDVOJENO_MJESTO`, `07_FLEKSIBILNO_VRIJEME` i `08_PROMJENE`, kao i napomena iz `00_UVOD` da Član 5(2) propisuje min. 5 godina čuvanja za druga lica, dok sam dostavljeni Pravilnik ne propisuje poseban rok čuvanja za sve dnevne evidencije (**NEEDS HUMAN VERIFICATION** — provjeriti opće propise o radu i arhiviranju).
+
+## DL-005 — Pokretanje novog Firebase projekta i priprema primopredaje za ACA (Claude Code)
+- **Datum:** 2026-12-15
+- **Odluka:** Korisnik je zatražio pokretanje novog Firebase projekta i potpuni tehnički paket za preuzimanje Firebase backend-a od strane ACA (Claude Code). Svi detalji (konfiguracija, baza, pravila, indeksi, migracija `/api/qr/*` u Cloud Functions, tajne i sigurnosne kontrole) dokumentovani su u `HANDOVER_CLAUDE_CODE.md` i ažurirat će se tačnim ID-em novog projekta odmah po završetku `ProvisionFirebase` koraka.
+
+## DL-006 — Autentifikacija `@idss.ba` bez Google Workspace-a (izmjena u odnosu na SMP §6)
+- **Datum:** 2026-12-15
+- **Odluka:** Korisnik je potvrdio da domena `idss.ba` nije na Google Workspace-u i nema nikakvu vezu sa Google računima, te je prijava zaposlenika sa `@idss.ba` putem Google Sign-In tehnički neizvodiva. Umjesto Google prijave kao glavnog mehanizma za `@idss.ba`, primarni tok u `AuthScreen.tsx` i `App.tsx` prebačen je na **Firebase Email/Lozinka uz obaveznu email verifikaciju** i **jednokratni Email Link bez lozinke** za adrese `@idss.ba`. Google Sign-In ostaje samo kao privremena Faza A testna opcija za vlasnika projekta (`DL-003`).
+- **Uslov u Firebase Console:** Pošto AI Studio `ProvisionFirebase` automatski uključuje samo Google Sign-In, administrator novog Firebase projekta mora ručno uključiti **Email/Password** (i po želji **Email link**) pod *Firebase Console → Authentication → Sign-in method*. Ako škola koristi Microsoft 365 za `idss.ba`, u Fazi B je moguće uključiti i Microsoft (`microsoft.com`) OAuth provider.
+
+---
+
+## DL-007 — Repository and working copy (Phase B)
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (Director's instruction)
+- **Decision:** The canonical repository is
+  `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance`, not the Commander
+  default `IDSS123a/web-app-attendance`. The whole project is governed by Commander
+  v1.11.0 (`github.com/IDSS123a/commander`, automation pinned to tag `v1.11.0`).
+- **Working copy:** `C:\Users\WIN11\projects\attendance`, outside OneDrive (file locking
+  during emulator runs and builds, warned in the Phase B mandate). The Desktop folder
+  stays the read-only Phase A input. The AI Studio export `idss-attendance.zip` and
+  `.aistudio/` are not tracked (derived artifacts, E-4).
+- **State at decision:** the repository exists, is empty and PUBLIC; the ACA's GitHub
+  account `IDSS123a` has READ only. The Director grants write access (S00 owner step).
+  Visibility: see DL-013.
+
+## DL-008 — Phase B target architecture
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (from the Phase B mandate), billing OPEN
+- **Decision:** Firebase project `attendance-a35ad`, Firestore database `(default)`.
+  Firebase Hosting serves `dist/`; Cloud Functions v2 (Node 22, TypeScript, region
+  `europe-west2` per mandate) serve `/api/qr/token` and `/api/qr/validate` through
+  Hosting rewrites and perform every trusted write (`qr_events`,
+  `qr_rejected_attempts`, `daily_records` sync) in one Firestore transaction with the
+  Admin SDK. `QR_HMAC_SECRET` lives in Secret Manager. App Check (reCAPTCHA Enterprise)
+  is enforced on the functions and on Firestore. The Express `server.ts` is retired
+  from production. Commander layers (M-5, M-16): functions = Application,
+  `functions/src/domain` = Domain, Admin SDK repositories = Infrastructure.
+- **Precondition (OPEN, Director):** Cloud Functions and Secret Manager require the
+  Firebase **Blaze** (pay-as-you-go) plan on `attendance-a35ad`; App Check with
+  reCAPTCHA Enterprise has a free monthly allowance. Expected cost for one school is
+  within the free allowances, but billing must be enabled by the owner, with a budget
+  alert. To be verified live in the console before S01 (M-4 v1.9.0).
+- **Check before S01:** the Firestore location of `attendance-a35ad`; if it is not in
+  London (`europe-west2`), the functions follow the Firestore region and this entry is
+  amended.
+
+## DL-009 — DL-003 is removed before the first push; first admin promoted in the console
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (supersedes the timing in DL-003)
+- **Decision:** The private-address bootstrap exception (DL-003) is removed in Sprint 00,
+  before anything is pushed, so no private address ever enters the git history. The
+  first `@idss.ba` administrator signs up in the app (self-registration creates
+  `role: "employee"`, `active: true` per `firestore.rules`), verifies the e-mail, and the
+  Director then sets `role: "admin"` on `/employees/{uid}` in the Firebase Console
+  (console writes bypass the rules). E-19 rehearsal runs on the emulator first.
+- **Why:** the repository is public at decision time and the guard (E-13) forbids private
+  addresses in tracked files; promoting in the console needs no code exception at all.
+
+## DL-010 — Firebase web config from environment variables
+- **Date:** 2026-12-15 — **Status:** ACCEPTED
+- **Decision:** `firebase-applet-config.json` (Phase A sandbox `gen-lang-client-0546140868`)
+  is not tracked. The client reads `VITE_FIREBASE_*` variables from the git-ignored
+  `.env.local`; `.env.example` lists the names only. Firebase web API keys are not secret
+  by design, but GitHub secret scanning flags them and the guard blocks `AIzaSy…` keys;
+  App Check and the rules are what protect the project.
+
+## DL-011 — No LLM dependency
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (Constitution 4.5.2)
+- **Decision:** The AI Studio scaffold carried `@google/genai`, `GEMINI_API_KEY` in
+  `.env.example` and `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API` in `metadata.json`.
+  No source file imports them (checked 2026-12-15). They are removed in Sprint 00.
+
+## DL-012 — Open institutional decisions before go-live
+- **Date:** 2026-12-15 — **Status:** OPEN (Director / IDSS management / legal counsel)
+- (a) archive retention beyond the mandatory 5 years for external workers (Član 5(2));
+- (b) expansion of Član 8(3) normalized teaching forms (`05_NORMIRANI_RAD`);
+- (c) Član 9(1)–9(2) automatic end-of-day shift closing (e.g. Cloud Scheduler 23:55
+  Europe/Sarajevo);
+- (d) legal validity of electronic Član 14 monthly delivery acknowledgements;
+- (e) legal counsel review of `Uslovi korištenja`, `Politika privatnosti`,
+  `Politika kolačića` (`src/features/legal/LegalDocumentsModal.tsx`).
+- Not needed to start Sprints 00–04; needed before the go-live sprint.
+
+## DL-013 — Repository visibility and push identity
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (Director, 2026-12-15)
+- **Decision:** the repository stays **public** during development; `IDSS123a` is NOT
+  added as a collaborator ("I do not want access problems during development").
+  The ACA pushes with the repository owner's own GitHub account
+  (`Internationale-Deutsche-Schule-Sarajevo`), signed into `gh` on this machine by the
+  Director once; commits use that account's GitHub noreply address (E-26).
+- **Consequence:** everything pushed is public from the first commit. The guard (E-13)
+  and the pre-push audit (E-4) are the only barrier: no private address, no key, no
+  staff data, ever. Earlier recommendation (private) withdrawn.
+- **State 2026-12-15:** the remote holds one commit by the owner (`e160b33`, `a.md`,
+  2 bytes, content `#`). The first ACA push builds on it, no force push (M-23).
+
+## DL-014 — Firestore database: `(default)` does not exist yet
+- **Date:** 2026-12-15 — **Status:** ACCEPTED as part of Sprint 00 (on approval)
+- **Found (CLI, read-only):** `attendance-a35ad` has only one database,
+  `ai-studio-systemcommanderp-d550fd68-…` (Enterprise edition, Native mode, `europe-west2`,
+  created by AI Studio 2026-12-15 19:51 UTC, delete protection off, PITR off). There is
+  no `(default)` database, which the mandate requires.
+- **Decision:** Sprint 00 creates `(default)` — Standard edition, Native mode, location
+  `europe-west2` (same region as the AI Studio database and the planned functions,
+  DL-008), delete protection ON. The AI Studio database is left untouched; deleting it
+  is a separate destructive action that needs its own approval (M-4).
+- **Also found:** Authentication already has Email/Password and Email link enabled, but
+  **Google is enabled too** (contradicts DL-006) and the authorized domains still list
+  three AI Studio `*.run.app` hosts; e-mail templates are in English (`defaultLocale: en`).
+  Fixed in Sprint 00 (Google off, templates in Bosnian); the AI Studio domains are
+  removed before go-live (Sprint 05).
+- **Result 2026-12-15 (Identity Toolkit admin API, read back):**
+  - Google provider: disabled ✔.
+  - Sender display name "IDSS Attendance" on verification, reset and e-mail-change
+    templates ✔; `defaultLocale: bs` ✔; client sets `auth.languageCode = 'bs'`.
+  - Template **subjects and bodies cannot be edited** on this project: the API answers
+    `EMAIL_TEMPLATE_UPDATE_NOT_ALLOWED` (or accepts the body and does not store it — read
+    back unchanged). Whether Firebase has a Bosnian translation for `bs` is unverified until
+    the first real e-mail arrives (Director's sign-up, item 10). If the text is English,
+    the fix is a Bosnian body via a custom SMTP sender or the Blaze plan — decided with
+    DL-008 before Sprint 02.
+  - `(default)` database creation through the API answered 403 "requires billing"; the
+    owner creates it in the Firebase Console (free on the Spark plan), Standard edition,
+    location `europe-west2`, production mode.
+
+

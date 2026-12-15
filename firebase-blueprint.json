@@ -1,0 +1,605 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Minimalni podaci o zaposleniku potrebni za autentifikaciju, kontrolu pristupa i konfiguraciju evidencije radnog vremena.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "personCategory": {
+          "type": "string",
+          "enum": ["NASTAVNO_OSOBLJE", "ADMINISTRATIVNO_OSOBLJE", "TEHNICKO_OSOBLJE", "UPRAVA", "VANJSKI_SARADNIK"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["employee", "admin", "management"]
+        },
+        "recordingRegimeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "isSynthetic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "fullName", "personCategory", "role", "recordingRegimeId", "department", "active", "isSynthetic", "createdAt", "updatedAt"]
+    },
+    "RecordingRegime": {
+      "title": "RecordingRegime",
+      "description": "Konfiguracija režima evidencije radnog vremena sa datumom važenja (Član 8, 10, 11, 12 Pravilnika).",
+      "type": "object",
+      "properties": {
+        "regimeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "regimeType": {
+          "type": "string",
+          "enum": ["REDOVNO", "FLEKSIBILNO", "IZDVOJENO_MJESTO", "TERENSKI_RAD", "PRIPRAVNOST", "POSEBNI_REZIM", "NORMIRANO_NASTAVNO"]
+        },
+        "expectedDailyMinutes": {
+          "type": "number"
+        },
+        "requiresQrPresence": {
+          "type": "boolean"
+        },
+        "effectiveFrom": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "effectiveTo": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "legalNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["regimeId", "name", "regimeType", "expectedDailyMinutes", "requiresQrPresence", "effectiveFrom", "effectiveTo", "legalNote", "createdAt", "updatedAt"]
+    },
+    "QrEvent": {
+      "title": "QrEvent",
+      "description": "Nepromjenjivi dnevnik QR događaja dolaska, izlaska i povratka.",
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["DOLAZAK", "IZLAZAK", "POVRATAK"]
+        },
+        "serverTimestampIso": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 40
+        },
+        "qrTokenRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "validationResult": {
+          "type": "string",
+          "enum": ["PRIHVACENO"]
+        },
+        "deviceRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "eventSource": {
+          "type": "string",
+          "enum": ["QR_KOD", "ALTERNATIVNI_UNOS"]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "serverSignature": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "serverTimestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["eventId", "employeeId", "employeeName", "dateKey", "eventType", "serverTimestampIso", "qrTokenRef", "validationResult", "deviceRef", "eventSource", "idempotencyKey", "serverSignature", "serverTimestamp", "createdAt"]
+    },
+    "QrRejectedAttempt": {
+      "title": "QrRejectedAttempt",
+      "description": "Evidencija odbijenih QR pokušaja (istekao kod, neispravan potpis, duplikat, nevažeći slijed).",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reasonCode": {
+          "type": "string",
+          "enum": ["ISTEKAO_QR", "NEVAZECI_QR", "DUPLI_SKEN", "NEVAZECI_SLIJED", "NEOVLASTEN_RACUN", "MREZNA_GRESKA"]
+        },
+        "reasonMessage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "qrTokenRef": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "deviceRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "attemptedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["attemptId", "employeeId", "reasonCode", "reasonMessage", "qrTokenRef", "deviceRef", "attemptedAt"]
+    },
+    "DailyRecord": {
+      "title": "DailyRecord",
+      "description": "Centralni dnevni zapis radnog vremena (03_DNEVNA_EVIDENCIJA / Član 8 Pravilnika).",
+      "type": "object",
+      "properties": {
+        "recordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "personCategory": {
+          "type": "string",
+          "enum": ["NASTAVNO_OSOBLJE", "ADMINISTRATIVNO_OSOBLJE", "TEHNICKO_OSOBLJE", "UPRAVA", "VANJSKI_SARADNIK"]
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "regimeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workStart": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "workEnd": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "totalWorkingMinutes": {
+          "type": "number"
+        },
+        "hasRecordedTotalTime": {
+          "type": "boolean"
+        },
+        "interruptionSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "interruptionMinutes": {
+          "type": "number"
+        },
+        "fieldWorkSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fieldWorkMinutes": {
+          "type": "number"
+        },
+        "standbySummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "standbyMinutes": {
+          "type": "number"
+        },
+        "absenceSummary": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "categoryStates": {
+          "type": "object"
+        },
+        "completenessStatus": {
+          "type": "string",
+          "enum": ["KOMPLETNO", "NEPOTPUNO", "U_OBRADI", "SPORNO"]
+        },
+        "completenessFlags": {
+          "type": "array"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["NIJE_VERIFICIRANO", "VERIFICIRANO", "ZAHTIJEVA_ISPRAVKU"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "evidenceRef": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "enteredBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enteredByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "entryTimestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recordId", "employeeId", "employeeName", "personCategory", "dateKey", "regimeId", "workStart", "workEnd", "totalWorkingMinutes", "hasRecordedTotalTime", "interruptionSummary", "interruptionMinutes", "fieldWorkSummary", "fieldWorkMinutes", "standbySummary", "standbyMinutes", "absenceSummary", "categoryStates", "completenessStatus", "completenessFlags", "verificationStatus", "notes", "evidenceRef", "enteredBy", "enteredByName", "entryTimestamp", "updatedAt"]
+    },
+    "CorrectionRequest": {
+      "title": "CorrectionRequest",
+      "description": "Zahtjev zaposlenika za ispravku ili prijavu greške u evidenciji.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dailyRecordId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "requestedChange": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PODNESEN", "U_RAZMATRANJU", "ODOBREN", "ODBIJEN"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "resolvedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["requestId", "employeeId", "employeeName", "dailyRecordId", "dateKey", "description", "requestedChange", "status", "adminNote", "resolvedBy", "createdAt", "updatedAt"]
+    },
+    "AuditCorrection": {
+      "title": "AuditCorrection",
+      "description": "Nepromjenjivi revizijski zapis svake administrativne ispravke sa obrazloženjem.",
+      "type": "object",
+      "properties": {
+        "correctionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["DAILY_RECORD", "QR_EVENT"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "fieldChanged": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "previousValue": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "newValue": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "correctedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "correctedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": ["PRIMIJENJENO", "ODOBRENO"]
+        },
+        "serverTimestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["correctionId", "targetType", "targetId", "employeeId", "employeeName", "dateKey", "fieldChanged", "previousValue", "newValue", "reason", "correctedBy", "correctedByName", "approvalStatus", "serverTimestamp"]
+    },
+    "MonthlyDelivery": {
+      "title": "MonthlyDelivery",
+      "description": "Praćenje uručenja mjesečne evidencije radnog vremena zaposlenicima (SMP §11.3).",
+      "type": "object",
+      "properties": {
+        "deliveryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "salaryPaymentDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "deliveryDeadlineDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "deliveryDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["LICNO_URUCENJE", "OVLASTENI_ELEKTRONSKI", "NA_ZAHTJEV_RADNIKA", "NIJE_URUCENO"]
+        },
+        "deliveryEvidence": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "signatureStatus": {
+          "type": "string",
+          "enum": ["POTVDJENO_POTPISOM", "CEKA_POTPIS", "ODBIJEN_POTPIS"]
+        },
+        "refusalNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "requestedCopyInMonth": {
+          "type": "boolean"
+        },
+        "recordedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["deliveryId", "employeeId", "employeeName", "monthKey", "salaryPaymentDate", "deliveryDeadlineDate", "deliveryDate", "deliveryMethod", "deliveryEvidence", "signatureStatus", "refusalNote", "requestedCopyInMonth", "recordedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Minimalni podaci zaposlenika i uloge."
+    },
+    "/recording_regimes/{regimeId}": {
+      "schema": { "$ref": "#/entities/RecordingRegime" },
+      "description": "Režimi evidencije radnog vremena sa datumima važenja."
+    },
+    "/qr_events/{eventId}": {
+      "schema": { "$ref": "#/entities/QrEvent" },
+      "description": "Nepromjenjivi dnevnik QR događaja prisustva."
+    },
+    "/qr_rejected_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QrRejectedAttempt" },
+      "description": "Zapis odbijenih QR pokušaja."
+    },
+    "/daily_records/{recordId}": {
+      "schema": { "$ref": "#/entities/DailyRecord" },
+      "description": "Centralni dnevni zapisi radnog vremena (03_DNEVNA_EVIDENCIJA)."
+    },
+    "/correction_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/CorrectionRequest" },
+      "description": "Zahtjevi zaposlenika za ispravku evidencije."
+    },
+    "/audit_corrections/{correctionId}": {
+      "schema": { "$ref": "#/entities/AuditCorrection" },
+      "description": "Nepromjenjivi revizijski trag administrativnih ispravki."
+    },
+    "/monthly_deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/MonthlyDelivery" },
+      "description": "Praćenje uručenja mjesečnih izvještaja zaposlenicima."
+    }
+  }
+}

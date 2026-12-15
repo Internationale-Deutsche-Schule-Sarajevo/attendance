@@ -1,0 +1,38 @@
+{
+  "_usage": "Commander E-13 guard for IDSS Attendance. Blocks secrets, Firebase service-account material and private (non-institutional) e-mail addresses in tracked files. Real staff data lives only in Firestore and in the git-ignored local-data/ folder. Test fixtures use example.com / example.org or the idss.ba domain with obviously synthetic local parts (e.g. test.employee@idss.ba).",
+  "extensions": [
+    ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".md", ".json", ".html", ".css",
+    ".rules", ".yml", ".yaml", ".txt", ".bat", ".sh", ".env", ".csv", ".tsv"
+  ],
+  "exclude": [
+    "node_modules", ".git", "dist", "build", ".firebase", ".claude", "local-data",
+    "coverage", "functions/lib", "functions/node_modules"
+  ],
+  "forbidden": [
+    {
+      "pattern": "AIzaSy[A-Za-z0-9_-]{10,}",
+      "reason": "Google/Firebase API key material must never appear in a tracked file. The web config lives in the git-ignored .env.local (VITE_FIREBASE_*)."
+    },
+    {
+      "pattern": "-----BEGIN (RSA |EC )?PRIVATE KEY-----",
+      "reason": "Private key material must never appear in a tracked file"
+    },
+    {
+      "pattern": "eyJhbGciOi",
+      "reason": "JWT-looking token must never appear in a tracked file (E-29: forge test tokens at runtime)"
+    },
+    {
+      "pattern": "\"private_key_id\"\\s*:",
+      "reason": "Firebase service-account JSON must never appear in a tracked file"
+    },
+    {
+      "pattern": "QR_HMAC_SECRET\\s*[=:]\\s*[\"']?[A-Za-z0-9+/_-]{16,}",
+      "reason": "A real QR_HMAC_SECRET value must never appear in a tracked file. It lives only in Firebase Secret Manager."
+    },
+    {
+      "pattern": "[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|gmx|web|bih\\.net|aol|protonmail)\\.[a-z.]{2,}",
+      "flags": "i",
+      "reason": "Private e-mail address. Only institutional @idss.ba addresses (or example.com in tests) may appear in tracked files. Refer to the Firebase owner account as 'the school Gmail account idsssarajevo'."
+    }
+  ]
+}

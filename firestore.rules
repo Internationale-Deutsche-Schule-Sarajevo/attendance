@@ -1,0 +1,506 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4 (Phase 4.1): Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 140 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidMonthKey(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 5
+        && request.auth.token.email.size() <= 160;
+    }
+
+    // DL-006 / DL-009: only verified @idss.ba accounts. No private-address exception;
+    // the first administrator is promoted by the owner in the Firebase Console.
+    function isAuthorizedDomain() {
+      return isVerifiedEmail()
+        && request.auth.token.email.matches('.*@idss\\.ba$');
+    }
+
+    function isActiveAccount() {
+      return isAuthorizedDomain() && (
+        !exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+        || get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isAdmin() {
+      return isAuthorizedDomain()
+        && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'admin'
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+    }
+
+    function isManagement() {
+      return isAuthorizedDomain()
+        && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'management'
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+    }
+
+    function isOwner(uid) {
+      return isAuthorizedDomain() && request.auth.uid == uid;
+    }
+
+    // --- Validation Blueprints (Pillar 2: no existing()/diff() inside helpers) ---
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'personCategory', 'role',
+          'recordingRegimeId', 'department', 'active', 'isSynthetic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'personCategory', 'role',
+          'recordingRegimeId', 'department', 'active', 'isSynthetic',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.personCategory in ['NASTAVNO_OSOBLJE', 'ADMINISTRATIVNO_OSOBLJE', 'TEHNICKO_OSOBLJE', 'UPRAVA', 'VANJSKI_SARADNIK']
+        && data.role in ['employee', 'admin', 'management']
+        && isValidId(data.recordingRegimeId)
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.active is bool
+        && data.isSynthetic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecordingRegime(data) {
+      return data.keys().hasAll([
+          'regimeId', 'name', 'regimeType', 'expectedDailyMinutes',
+          'requiresQrPresence', 'effectiveFrom', 'effectiveTo',
+          'legalNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'regimeId', 'name', 'regimeType', 'expectedDailyMinutes',
+          'requiresQrPresence', 'effectiveFrom', 'effectiveTo',
+          'legalNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.regimeId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.regimeType in ['REDOVNO', 'FLEKSIBILNO', 'IZDVOJENO_MJESTO', 'TERENSKI_RAD', 'PRIPRAVNOST', 'POSEBNI_REZIM', 'NORMIRANO_NASTAVNO']
+        && data.expectedDailyMinutes is number && data.expectedDailyMinutes >= 0 && data.expectedDailyMinutes <= 1440
+        && data.requiresQrPresence is bool
+        && isValidDateKey(data.effectiveFrom)
+        && data.effectiveTo is string && data.effectiveTo.size() <= 10
+        && data.legalNote is string && data.legalNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQrEvent(data) {
+      return data.keys().hasAll([
+          'eventId', 'employeeId', 'employeeName', 'dateKey', 'eventType',
+          'serverTimestampIso', 'qrTokenRef', 'validationResult', 'deviceRef',
+          'eventSource', 'idempotencyKey', 'serverSignature', 'serverTimestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'eventId', 'employeeId', 'employeeName', 'dateKey', 'eventType',
+          'serverTimestampIso', 'qrTokenRef', 'validationResult', 'deviceRef',
+          'eventSource', 'idempotencyKey', 'serverSignature', 'serverTimestamp', 'createdAt'
+        ])
+        && isValidId(data.eventId)
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && isValidDateKey(data.dateKey)
+        && data.eventType in ['DOLAZAK', 'IZLAZAK', 'POVRATAK']
+        && data.serverTimestampIso is string
+        && data.serverTimestampIso.size() >= 20
+        && data.serverTimestampIso.size() <= 40
+        && data.serverTimestampIso.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,3})?Z$')
+        && data.qrTokenRef is string && data.qrTokenRef.size() >= 1 && data.qrTokenRef.size() <= 128
+        && data.validationResult == 'PRIHVACENO'
+        && data.deviceRef is string && data.deviceRef.size() >= 1 && data.deviceRef.size() <= 120
+        && data.eventSource in ['QR_KOD', 'ALTERNATIVNI_UNOS']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.serverSignature is string && data.serverSignature.size() >= 16 && data.serverSignature.size() <= 128
+        && data.serverTimestamp is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQrRejectedAttempt(data) {
+      return data.keys().hasAll([
+          'attemptId', 'employeeId', 'reasonCode', 'reasonMessage',
+          'qrTokenRef', 'deviceRef', 'attemptedAt'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'employeeId', 'reasonCode', 'reasonMessage',
+          'qrTokenRef', 'deviceRef', 'attemptedAt'
+        ])
+        && isValidId(data.attemptId)
+        && isValidId(data.employeeId)
+        && data.reasonCode in ['ISTEKAO_QR', 'NEVAZECI_QR', 'DUPLI_SKEN', 'NEVAZECI_SLIJED', 'NEOVLASTEN_RACUN', 'MREZNA_GRESKA']
+        && data.reasonMessage is string && data.reasonMessage.size() >= 2 && data.reasonMessage.size() <= 240
+        && data.qrTokenRef is string && data.qrTokenRef.size() <= 128
+        && data.deviceRef is string && data.deviceRef.size() <= 120
+        && data.attemptedAt is timestamp;
+    }
+
+    function isValidDailyRecord(data) {
+      return data.keys().hasAll([
+          'recordId', 'employeeId', 'employeeName', 'personCategory', 'dateKey',
+          'regimeId', 'workStart', 'workEnd', 'totalWorkingMinutes', 'hasRecordedTotalTime',
+          'interruptionSummary', 'interruptionMinutes', 'fieldWorkSummary', 'fieldWorkMinutes',
+          'standbySummary', 'standbyMinutes', 'absenceSummary', 'categoryStates',
+          'completenessStatus', 'completenessFlags', 'verificationStatus',
+          'notes', 'evidenceRef', 'enteredBy', 'enteredByName', 'entryTimestamp', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recordId', 'employeeId', 'employeeName', 'personCategory', 'dateKey',
+          'regimeId', 'workStart', 'workEnd', 'totalWorkingMinutes', 'hasRecordedTotalTime',
+          'interruptionSummary', 'interruptionMinutes', 'fieldWorkSummary', 'fieldWorkMinutes',
+          'standbySummary', 'standbyMinutes', 'absenceSummary', 'categoryStates',
+          'completenessStatus', 'completenessFlags', 'verificationStatus',
+          'notes', 'evidenceRef', 'enteredBy', 'enteredByName', 'entryTimestamp', 'updatedAt'
+        ])
+        && isValidId(data.recordId)
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && data.personCategory in ['NASTAVNO_OSOBLJE', 'ADMINISTRATIVNO_OSOBLJE', 'TEHNICKO_OSOBLJE', 'UPRAVA', 'VANJSKI_SARADNIK']
+        && isValidDateKey(data.dateKey)
+        && isValidId(data.regimeId)
+        && data.workStart is string && data.workStart.size() <= 5
+        && data.workEnd is string && data.workEnd.size() <= 5
+        && data.totalWorkingMinutes is number && data.totalWorkingMinutes >= 0 && data.totalWorkingMinutes <= 1440
+        && data.hasRecordedTotalTime is bool
+        && data.interruptionSummary is string && data.interruptionSummary.size() <= 500
+        && data.interruptionMinutes is number && data.interruptionMinutes >= 0 && data.interruptionMinutes <= 1440
+        && data.fieldWorkSummary is string && data.fieldWorkSummary.size() <= 500
+        && data.fieldWorkMinutes is number && data.fieldWorkMinutes >= 0 && data.fieldWorkMinutes <= 1440
+        && data.standbySummary is string && data.standbySummary.size() <= 500
+        && data.standbyMinutes is number && data.standbyMinutes >= 0 && data.standbyMinutes <= 1440
+        && data.absenceSummary is string && data.absenceSummary.size() <= 800
+        && data.categoryStates is map && data.categoryStates.size() <= 30
+        && data.completenessStatus in ['KOMPLETNO', 'NEPOTPUNO', 'U_OBRADI', 'SPORNO']
+        && data.completenessFlags is list && data.completenessFlags.size() <= 20
+        && (data.completenessFlags.size() == 0 || (data.completenessFlags[0] is string && data.completenessFlags[0].size() <= 160))
+        && data.verificationStatus in ['NIJE_VERIFICIRANO', 'VERIFICIRANO', 'ZAHTIJEVA_ISPRAVKU']
+        && data.notes is string && data.notes.size() <= 1000
+        && data.evidenceRef is string && data.evidenceRef.size() <= 240
+        && isValidId(data.enteredBy)
+        && data.enteredByName is string && data.enteredByName.size() >= 2 && data.enteredByName.size() <= 120
+        && data.entryTimestamp is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCorrectionRequest(data) {
+      return data.keys().hasAll([
+          'requestId', 'employeeId', 'employeeName', 'dailyRecordId', 'dateKey',
+          'description', 'requestedChange', 'status', 'adminNote', 'resolvedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'employeeId', 'employeeName', 'dailyRecordId', 'dateKey',
+          'description', 'requestedChange', 'status', 'adminNote', 'resolvedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.requestId)
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && isValidId(data.dailyRecordId)
+        && isValidDateKey(data.dateKey)
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 600
+        && data.requestedChange is string && data.requestedChange.size() >= 3 && data.requestedChange.size() <= 400
+        && data.status in ['PODNESEN', 'U_RAZMATRANJU', 'ODOBREN', 'ODBIJEN']
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.resolvedBy is string && data.resolvedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditCorrection(data) {
+      return data.keys().hasAll([
+          'correctionId', 'targetType', 'targetId', 'employeeId', 'employeeName',
+          'dateKey', 'fieldChanged', 'previousValue', 'newValue', 'reason',
+          'correctedBy', 'correctedByName', 'approvalStatus', 'serverTimestamp'
+        ])
+        && data.keys().hasOnly([
+          'correctionId', 'targetType', 'targetId', 'employeeId', 'employeeName',
+          'dateKey', 'fieldChanged', 'previousValue', 'newValue', 'reason',
+          'correctedBy', 'correctedByName', 'approvalStatus', 'serverTimestamp'
+        ])
+        && isValidId(data.correctionId)
+        && data.targetType in ['DAILY_RECORD', 'QR_EVENT']
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 140
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && isValidDateKey(data.dateKey)
+        && data.fieldChanged is string && data.fieldChanged.size() >= 1 && data.fieldChanged.size() <= 80
+        && data.previousValue is string && data.previousValue.size() <= 500
+        && data.newValue is string && data.newValue.size() <= 500
+        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 500
+        && isValidId(data.correctedBy)
+        && data.correctedByName is string && data.correctedByName.size() >= 2 && data.correctedByName.size() <= 120
+        && data.approvalStatus in ['PRIMIJENJENO', 'ODOBRENO']
+        && data.serverTimestamp is timestamp;
+    }
+
+    function isValidMonthlyDelivery(data) {
+      return data.keys().hasAll([
+          'deliveryId', 'employeeId', 'employeeName', 'monthKey',
+          'salaryPaymentDate', 'deliveryDeadlineDate', 'deliveryDate',
+          'deliveryMethod', 'deliveryEvidence', 'signatureStatus',
+          'refusalNote', 'requestedCopyInMonth', 'recordedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'deliveryId', 'employeeId', 'employeeName', 'monthKey',
+          'salaryPaymentDate', 'deliveryDeadlineDate', 'deliveryDate',
+          'deliveryMethod', 'deliveryEvidence', 'signatureStatus',
+          'refusalNote', 'requestedCopyInMonth', 'recordedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.deliveryId)
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
+        && isValidMonthKey(data.monthKey)
+        && data.salaryPaymentDate is string && data.salaryPaymentDate.size() <= 10
+        && data.deliveryDeadlineDate is string && data.deliveryDeadlineDate.size() <= 10
+        && data.deliveryDate is string && data.deliveryDate.size() <= 10
+        && data.deliveryMethod in ['LICNO_URUCENJE', 'OVLASTENI_ELEKTRONSKI', 'NA_ZAHTJEV_RADNIKA', 'NIJE_URUCENO']
+        && data.deliveryEvidence is string && data.deliveryEvidence.size() <= 240
+        && data.signatureStatus in ['POTVDJENO_POTPISOM', 'CEKA_POTPIS', 'ODBIJEN_POTPIS']
+        && data.refusalNote is string && data.refusalNote.size() <= 400
+        && data.requestedCopyInMonth is bool
+        && isValidId(data.recordedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection test doc
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // Employees (PII isolated: owner or admin/management only)
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && (isOwner(employeeId) || isAdmin() || isManagement());
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().uid == request.auth.uid);
+      allow create: if isValidId(employeeId)
+        && isAuthorizedDomain()
+        && isValidEmployee(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            employeeId == request.auth.uid
+            && incoming().uid == request.auth.uid
+            && incoming().email == request.auth.token.email
+            && incoming().role == 'employee'
+            && incoming().active == true
+            && incoming().isSynthetic == false
+          )
+        );
+      allow update: if isValidId(employeeId)
+        && isActiveAccount()
+        && isValidEmployee(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(employeeId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Recording Regimes
+    match /recording_regimes/{regimeId} {
+      allow get: if isValidId(regimeId) && isActiveAccount();
+      allow list: if isActiveAccount();
+      allow create: if isValidId(regimeId)
+        && isAdmin()
+        && isValidRecordingRegime(incoming())
+        && incoming().regimeId == regimeId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(regimeId)
+        && isAdmin()
+        && isValidRecordingRegime(incoming())
+        && incoming().regimeId == existing().regimeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Immutable QR Event Ledger
+    match /qr_events/{eventId} {
+      allow get: if isValidId(eventId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(eventId)
+        && isActiveAccount()
+        && isValidQrEvent(incoming())
+        && incoming().eventId == eventId
+        && incoming().serverTimestamp == request.time
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (incoming().employeeId == request.auth.uid && incoming().eventSource == 'QR_KOD')
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Immutable Rejected QR Attempts
+    match /qr_rejected_attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(attemptId)
+        && isActiveAccount()
+        && isValidQrRejectedAttempt(incoming())
+        && incoming().attemptId == attemptId
+        && incoming().attemptedAt == request.time
+        && (incoming().employeeId == request.auth.uid || isAdmin());
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Central Daily Records (03_DNEVNA_EVIDENCIJA)
+    match /daily_records/{recordId} {
+      allow get: if isValidId(recordId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(recordId)
+        && isActiveAccount()
+        && isValidDailyRecord(incoming())
+        && incoming().recordId == recordId
+        && incoming().recordId == incoming().employeeId + '_' + incoming().dateKey
+        && incoming().entryTimestamp == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().employeeId == request.auth.uid
+            && incoming().enteredBy == request.auth.uid
+            && incoming().verificationStatus == 'NIJE_VERIFICIRANO'
+          )
+        );
+      allow update: if isValidId(recordId)
+        && isActiveAccount()
+        && isValidDailyRecord(incoming())
+        && incoming().recordId == existing().recordId
+        && incoming().employeeId == existing().employeeId
+        && incoming().dateKey == existing().dateKey
+        && incoming().entryTimestamp == existing().entryTimestamp
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().employeeId == request.auth.uid
+            && existing().verificationStatus != 'VERIFICIRANO'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['workStart', 'workEnd', 'totalWorkingMinutes', 'hasRecordedTotalTime', 'completenessStatus', 'completenessFlags', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Employee Correction Requests
+    match /correction_requests/{requestId} {
+      allow get: if isValidId(requestId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(requestId)
+        && isActiveAccount()
+        && isValidCorrectionRequest(incoming())
+        && incoming().requestId == requestId
+        && incoming().employeeId == request.auth.uid
+        && incoming().dailyRecordId == incoming().employeeId + '_' + incoming().dateKey
+        && incoming().status == 'PODNESEN'
+        && incoming().adminNote == ''
+        && incoming().resolvedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId)
+        && isAdmin()
+        && isValidCorrectionRequest(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().employeeId == existing().employeeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'resolvedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Immutable Audit Corrections
+    match /audit_corrections/{correctionId} {
+      allow get: if isValidId(correctionId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(correctionId)
+        && isAdmin()
+        && isValidAuditCorrection(incoming())
+        && incoming().correctionId == correctionId
+        && incoming().correctedBy == request.auth.uid
+        && incoming().serverTimestamp == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // Monthly Record Delivery Tracking
+    match /monthly_deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
+      allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
+      allow create: if isValidId(deliveryId)
+        && isAdmin()
+        && isValidMonthlyDelivery(incoming())
+        && incoming().deliveryId == deliveryId
+        && incoming().deliveryId == incoming().employeeId + '_' + incoming().monthKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(deliveryId)
+        && isActiveAccount()
+        && isValidMonthlyDelivery(incoming())
+        && incoming().deliveryId == existing().deliveryId
+        && incoming().employeeId == existing().employeeId
+        && incoming().monthKey == existing().monthKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().employeeId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['signatureStatus', 'updatedAt'])
+            && incoming().signatureStatus == 'POTVDJENO_POTPISOM'
+          )
+        );
+      allow delete: if false;
+    }
+  }
+}

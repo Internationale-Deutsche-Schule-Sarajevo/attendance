@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: TypeScript
+        run: npm run lint
+
+      - name: Firestore rules lint
+        run: npm run lint:rules
+
+      - name: Build
+        # Placeholder web config: the build only embeds these values; it never connects.
+        env:
+          VITE_FIREBASE_API_KEY: ci-placeholder
+          VITE_FIREBASE_AUTH_DOMAIN: attendance-a35ad.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: attendance-a35ad
+          VITE_FIREBASE_STORAGE_BUCKET: ci-placeholder
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ci-placeholder
+          VITE_FIREBASE_APP_ID: ci-placeholder
+          VITE_FIREBASE_DATABASE_ID: (default)
+        run: npm run build

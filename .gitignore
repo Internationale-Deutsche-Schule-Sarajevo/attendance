@@ -1,0 +1,20 @@
+node_modules/
+functions/node_modules/
+build/
+dist/
+functions/lib/
+coverage/
+.firebase/
+.DS_Store
+*.log
+.env*
+!.env.example
+# Phase A sandbox web config (DL-010) and AI Studio leftovers (DL-007)
+firebase-applet-config.json
+.aistudio/
+*.zip
+# Real staff data never enters git (Constitution 4.5)
+local-data/
+# Service-account keys must never be in the project folder
+*-firebase-adminsdk-*.json
+service-account*.json
