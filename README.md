@@ -30,6 +30,7 @@ Requirements: Node.js 22+.
 | `npm run lint` | TypeScript (`tsc --noEmit`) |
 | `npm run build` | production build into `dist/` |
 | `npm run lint:rules` | ESLint on `firestore.rules` |
+| `npm run test:rules` | Firestore rules suite on the local emulator (needs Java 21+) |
 | `npm run guard` | Commander project guard (secrets, private addresses) |
 
 Never commit `.env*`, service-account keys or `QR_HMAC_SECRET`.

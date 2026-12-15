@@ -7,3 +7,4 @@
 [2026-12-15] [S00] Firestore (default) created free in europe-west2; rules and indexes deployed
 [2026-12-15] [S00] Fix: fresh ID token after e-mail verification before the first profile write
 [2026-12-15] [S00] First administrator promoted in the Firebase Console
+[2026-12-16] [S01] Executable Firestore rules suite on the emulator (305 checks + 4 pinned gaps), CI job rules-tests

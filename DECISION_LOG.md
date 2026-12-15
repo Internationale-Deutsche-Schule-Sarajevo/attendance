@@ -205,3 +205,13 @@ SUPERSEDED.
   (DL-014). Accepted as is unless the Director objects.
 
 
+
+## DL-017 — Rules test tooling
+- **Date:** 2026-12-16 — **Status:** ACCEPTED (Sprint 01, approved)
+- **Decision:** devDependencies `vitest` 5.1.2 and `@firebase/rules-unit-testing` 6.0.0
+  (pinned). The emulator CLI runs as `npx -y firebase-tools@15.40.0` from
+  `npm run test:rules`, not as a dependency: installed, it adds a high `tar` advisory and 14
+  moderate ones (mandate: `npm audit` 0 high/critical). Tests use the `demo-` project id
+  `demo-attendance-rules`, so they cannot reach production. CI job `rules-tests` (JDK 21).
+- **Known gaps** G1–G4 are listed in `sprints/SPRINT_01.md` and pinned in
+  `tests/rules/known-gaps.test.ts`.
