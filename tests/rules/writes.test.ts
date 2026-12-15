@@ -107,64 +107,62 @@ describe('recording_regimes', () => {
   });
 });
 
-describe('qr_events — Phase A client write path (S02 moves it to the server)', () => {
-  it('employee records own QR_KOD event', async () => {
-    await assertSucceeds(setDoc(doc(db('employeeA'), 'qr_events/ev-1'), qrEvent('ev-1', 'empA')));
+describe('qr_events — server only (S02); admin alternative entry', () => {
+  it('nobody records a QR_KOD event from a phone — employee, management or admin', async () => {
+    await assertFails(setDoc(doc(db('employeeA'), 'qr_events/ev-1'), qrEvent('ev-1', 'empA')));
+    await assertFails(setDoc(doc(db('management'), 'qr_events/ev-2'), qrEvent('ev-2', 'mgmt1')));
+    await assertFails(setDoc(doc(db('admin'), 'qr_events/ev-3'), qrEvent('ev-3', 'empA')));
   });
-  it('refused: for B, alternative entry, rejected result, mismatched ID, deactivated', async () => {
-    await assertFails(setDoc(doc(db('employeeA'), 'qr_events/ev-2'), qrEvent('ev-2', 'empB')));
+  it('an employee cannot record an alternative entry either', async () => {
     await assertFails(
-      setDoc(doc(db('employeeA'), 'qr_events/ev-3'), qrEvent('ev-3', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
+      setDoc(doc(db('employeeA'), 'qr_events/ev-4'), qrEvent('ev-4', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
     );
-    await assertFails(
-      setDoc(doc(db('employeeA'), 'qr_events/ev-4'), qrEvent('ev-4', 'empA', { validationResult: 'ODBIJENO' })),
-    );
-    await assertFails(setDoc(doc(db('employeeA'), 'qr_events/ev-5'), qrEvent('ev-6', 'empA')));
-    await assertFails(setDoc(doc(db('inactiveEmployee'), 'qr_events/ev-7'), qrEvent('ev-7', 'inactive1')));
   });
-  it('management records own attendance like any employee, but not for others', async () => {
-    await assertSucceeds(setDoc(doc(db('management'), 'qr_events/ev-8'), qrEvent('ev-8', 'mgmt1')));
-    await assertFails(setDoc(doc(db('management'), 'qr_events/ev-10'), qrEvent('ev-10', 'empA')));
-  });
-  it('admin records an alternative entry for an employee', async () => {
+  it('an active admin records an alternative entry; deactivated admin and management cannot', async () => {
     await assertSucceeds(
       setDoc(doc(db('admin'), 'qr_events/ev-9'), qrEvent('ev-9', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
     );
-  });
-});
-
-describe('qr_rejected_attempts', () => {
-  it('employee logs own rejected attempt; not for B; never updated', async () => {
-    await assertSucceeds(setDoc(doc(db('employeeA'), 'qr_rejected_attempts/a1'), rejectedAttempt('a1', 'empA')));
-    await assertFails(setDoc(doc(db('employeeA'), 'qr_rejected_attempts/a2'), rejectedAttempt('a2', 'empB')));
+    for (const who of ['inactiveAdmin', 'management'] as const) {
+      await assertFails(
+        setDoc(doc(db(who), 'qr_events/ev-10'), qrEvent('ev-10', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
+      );
+    }
     await assertFails(
-      setDoc(doc(db('employeeA'), 'qr_rejected_attempts/a3'), rejectedAttempt('a3', 'empA', { attemptedAt: PAST })),
+      setDoc(doc(db('admin'), 'qr_events/ev-11'), qrEvent('ev-11', 'empA', { eventSource: 'ALTERNATIVNI_UNOS', validationResult: 'ODBIJENO' })),
     );
-    await assertFails(updateDoc(doc(db('admin'), 'qr_rejected_attempts/a1'), { reasonCode: 'DUPLI_SKEN' }));
   });
 });
 
-describe('daily_records', () => {
-  it('employee creates own unverified record', async () => {
-    await assertSucceeds(setDoc(doc(db('employeeA'), REC), dailyRecord('empA')));
+describe('qr_rejected_attempts and qr_used_tokens — server only (S02)', () => {
+  it('no client writes a rejected attempt', async () => {
+    for (const who of ['employeeA', 'admin'] as const) {
+      await assertFails(setDoc(doc(db(who), 'qr_rejected_attempts/a1'), rejectedAttempt('a1', who === 'admin' ? 'admin1' : 'empA')));
+    }
   });
-  it('employee cannot create a verified record, or one entered by someone else', async () => {
-    await assertFails(setDoc(doc(db('employeeA'), REC), dailyRecord('empA', { verificationStatus: 'VERIFICIRANO' })));
-    await assertFails(setDoc(doc(db('employeeA'), REC), dailyRecord('empA', { enteredBy: 'admin1' })));
-    await assertFails(setDoc(doc(db('employeeA'), `daily_records/empB_${DATE_KEY}`), dailyRecord('empB')));
+  it('no client reads or writes the replay store', async () => {
+    await seed('qr_used_tokens/empA_QR-1', { uid: 'empA' });
+    for (const who of ['employeeA', 'admin'] as const) {
+      await assertFails(getDoc(doc(db(who), 'qr_used_tokens/empA_QR-1')));
+      await assertFails(setDoc(doc(db(who), 'qr_used_tokens/empA_QR-2'), { uid: 'empA' }));
+    }
   });
-  it('employee cannot touch verification, notes, categories, identity fields', async () => {
+});
+
+describe('daily_records — times only from the QR server (S02, G2)', () => {
+  it('an employee cannot create own record', async () => {
+    await assertFails(setDoc(doc(db('employeeA'), REC), dailyRecord('empA')));
+  });
+  it('an employee cannot change any field of own record', async () => {
     await seed(REC, dailyRecord('empA', {}, SEEDED_AT));
     const mine = doc(db('employeeA'), REC);
+    await assertFails(updateDoc(mine, { workEnd: '17:00', updatedAt: now() }));
     await assertFails(updateDoc(mine, { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
     await assertFails(updateDoc(mine, { notes: 'x', updatedAt: now() }));
-    await assertFails(updateDoc(mine, { categoryStates: { GODISNJI: 'UNESENO_VERIFICIRANO' }, updatedAt: now() }));
-    await assertFails(updateDoc(mine, { dateKey: '2026-12-16', updatedAt: now() }));
-    await assertFails(updateDoc(mine, { entryTimestamp: PAST, updatedAt: now() }));
   });
-  it('admin verifies; management cannot', async () => {
-    await seed(REC, dailyRecord('empA', {}, SEEDED_AT));
+  it('admin creates a manual record and verifies; identity fields stay locked; management cannot', async () => {
+    await assertSucceeds(setDoc(doc(db('admin'), REC), dailyRecord('empA', { enteredBy: 'admin1' })));
     await assertSucceeds(updateDoc(doc(db('admin'), REC), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
+    await assertFails(updateDoc(doc(db('admin'), REC), { dateKey: '2026-12-16', updatedAt: now() }));
     await assertFails(updateDoc(doc(db('management'), REC), { notes: 'x', updatedAt: now() }));
   });
 });

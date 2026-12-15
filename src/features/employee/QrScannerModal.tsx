@@ -4,15 +4,11 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { IdssAccentStripe } from '../../components/IdssBrandBar';
 import { deriveNextQrEventType } from '../../domain/attendanceLogic';
 import { QR_EVENT_LABELS, QR_SUCCESS_MESSAGES } from '../../domain/bosnianDictionary';
-import {
-  recordAcceptedQrEventAndSyncDaily,
-  recordRejectedQrAttempt,
-} from '../../infrastructure/firestoreRepo';
 import { auth } from '../../lib/firebase/client';
+import { qrApiUrl } from '../../lib/qrApi';
 import type {
   EmployeeProfile,
   QrEventRecord,
-  QrRejectionReasonCode,
   QrValidationResponse,
   RecordingRegime,
 } from '../../types';
@@ -81,7 +77,7 @@ export function QrScannerModal({
         }
         const idToken = await currentUser.getIdToken();
 
-        const resp = await fetch('/api/qr/validate', {
+        const resp = await fetch(qrApiUrl('/api/qr/validate'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -96,17 +92,9 @@ export function QrScannerModal({
 
         const data = (await resp.json()) as QrValidationResponse & { error?: string };
 
-        if (!resp.ok || !data.accepted) {
-          const reasonCode: QrRejectionReasonCode = data.reasonCode || 'NEVAZECI_QR';
+        if (!resp.ok || !data.accepted || !data.eventType) {
+          // The QR server has already logged the rejection (S02); nothing is written here.
           const reasonMessage = data.reasonMessage || data.error || 'QR kod nije važeći.';
-          await recordRejectedQrAttempt({
-            attemptId: `rej-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            employeeId: employee.uid,
-            reasonCode,
-            reasonMessage,
-            qrTokenRef: data.qrTokenRef || 'NEPOZNAT',
-            deviceRef,
-          }).catch(() => undefined);
           setStatusKind('error');
           setStatusMessage(reasonMessage);
           processingRef.current = false;
@@ -114,32 +102,11 @@ export function QrScannerModal({
           return;
         }
 
-        const eventId = `ev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        const baseEvent: Omit<QrEventRecord, 'eventType' | 'serverTimestamp' | 'createdAt'> = {
-          eventId,
-          employeeId: employee.uid,
-          employeeName: employee.fullName,
-          dateKey: data.dateKey,
-          serverTimestampIso: data.serverTimestampIso,
-          qrTokenRef: data.qrTokenRef,
-          validationResult: 'PRIHVACENO',
-          deviceRef,
-          eventSource: 'QR_KOD',
-          idempotencyKey,
-          serverSignature: data.serverSignature || '',
-        };
-
-        const recorded = await recordAcceptedQrEventAndSyncDaily({
-          baseEvent,
-          employee,
-          fallbackTodayEvents: todayEvents,
-          regime,
-        });
-
+        // The event and the daily record were written by the QR server in one transaction.
         stopCamera();
         setStatusKind('success');
         setStatusMessage(
-          `${QR_SUCCESS_MESSAGES[recorded.eventType]} (Serversko vrijeme: ${data.localTimeHHmm})`,
+          `${QR_SUCCESS_MESSAGES[data.eventType]} (Serversko vrijeme: ${data.localTimeHHmm})`,
         );
         await onSuccessRecorded();
       } catch (err) {

@@ -376,10 +376,10 @@ service cloud.firestore {
         && incoming().eventId == eventId
         && incoming().serverTimestamp == request.time
         && incoming().createdAt == request.time
-        && (
-          isAdmin()
-          || (incoming().employeeId == request.auth.uid && incoming().eventSource == 'QR_KOD')
-        );
+        // S02: QR_KOD events are written only by the QR server (service account, DL-018).
+        // An active admin may record an alternative entry, which is always marked as such.
+        && isAdmin()
+        && incoming().eventSource == 'ALTERNATIVNI_UNOS';
       allow update: if false;
       allow delete: if false;
     }
@@ -388,14 +388,15 @@ service cloud.firestore {
     match /qr_rejected_attempts/{attemptId} {
       allow get: if isValidId(attemptId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));
       allow list: if isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid);
-      allow create: if isValidId(attemptId)
-        && isActiveAccount()
-        && isValidQrRejectedAttempt(incoming())
-        && incoming().attemptId == attemptId
-        && incoming().attemptedAt == request.time
-        && (incoming().employeeId == request.auth.uid || isAdmin());
+      // S02: rejected scans are logged only by the QR server.
+      allow create: if false;
       allow update: if false;
       allow delete: if false;
+    }
+
+    // QR replay store: server only (S02). Explicit for readability; the catch-all denies too.
+    match /qr_used_tokens/{usedId} {
+      allow read, write: if false;
     }
 
     // Central Daily Records (03_DNEVNA_EVIDENCIJA)
@@ -409,14 +410,8 @@ service cloud.firestore {
         && incoming().recordId == incoming().employeeId + '_' + incoming().dateKey
         && incoming().entryTimestamp == request.time
         && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            incoming().employeeId == request.auth.uid
-            && incoming().enteredBy == request.auth.uid
-            && incoming().verificationStatus == 'NIJE_VERIFICIRANO'
-          )
-        );
+        // S02 (G2): times come only from the QR server; manual records only by an admin.
+        && isAdmin();
       allow update: if isValidId(recordId)
         && isActiveAccount()
         && isValidDailyRecord(incoming())
@@ -425,14 +420,8 @@ service cloud.firestore {
         && incoming().dateKey == existing().dateKey
         && incoming().entryTimestamp == existing().entryTimestamp
         && incoming().updatedAt == request.time
-        && (
-          isAdmin()
-          || (
-            existing().employeeId == request.auth.uid
-            && existing().verificationStatus != 'VERIFICIRANO'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['workStart', 'workEnd', 'totalWorkingMinutes', 'hasRecordedTotalTime', 'completenessStatus', 'completenessFlags', 'updatedAt'])
-          )
-        );
+        // S02 (G2): employees can no longer change their own working times.
+        && isAdmin();
       allow delete: if false;
     }
 

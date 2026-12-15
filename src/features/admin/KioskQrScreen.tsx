@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from '../../components/IdssBrandBar';
 import { INSTITUTION_NAME } from '../../domain/bosnianDictionary';
 import { auth } from '../../lib/firebase/client';
+import { qrApiUrl } from '../../lib/qrApi';
 import type { SignedQrTokenPayload } from '../../types';
 
 export function KioskQrScreen() {
@@ -19,7 +20,7 @@ export function KioskQrScreen() {
       const currentUser = auth.currentUser;
       if (!currentUser) return;
       const idToken = await currentUser.getIdToken();
-      const resp = await fetch('/api/qr/token?kioskId=ULAZ_SKOLA_01', {
+      const resp = await fetch(`${qrApiUrl('/api/qr/token')}?kioskId=ULAZ_SKOLA_01`, {
         headers: {
           Authorization: `Bearer ${idToken}`,
         },

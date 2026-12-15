@@ -18,3 +18,8 @@ local-data/
 # Service-account keys must never be in the project folder
 *-firebase-adminsdk-*.json
 service-account*.json
+
+# Worker dry-run bundle
+dist-worker/
+.wrangler/
+worker/.dev.vars

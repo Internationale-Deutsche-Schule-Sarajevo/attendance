@@ -13,10 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
-  computePresenceFromQrEvents,
   createInitialCategoryStates,
-  deriveNextQrEventType,
-  evaluateDailyCompleteness,
   getCurrentMonthKey,
   getTodaySarajevoDateKey,
 } from '../domain/attendanceLogic';
@@ -186,126 +183,6 @@ export async function fetchRejectedAttempts(employeeId?: string, maxItems = 50):
     return snap.docs.map((d) => d.data() as QrRejectedAttempt);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
-  }
-}
-
-export async function recordAcceptedQrEventAndSyncDaily(params: {
-  baseEvent: Omit<QrEventRecord, 'eventType' | 'serverTimestamp' | 'createdAt'>;
-  employee: EmployeeProfile;
-  fallbackTodayEvents: QrEventRecord[];
-  regime?: RecordingRegime;
-}): Promise<{ eventType: QrEventRecord['eventType'] }> {
-  const eventPath = `qr_events/${params.baseEvent.eventId}`;
-  const recordId = `${params.employee.uid}_${params.baseEvent.dateKey}`;
-  const recordRef = doc(db, 'daily_records', recordId);
-
-  try {
-    // Re-read authoritative events for this employee & server dateKey to prevent midnight rollover or multi-tab sequence races
-    const freshEmployeeEvents = await fetchEmployeeQrEvents(params.employee.uid, 100);
-    const sameDayEvents = (freshEmployeeEvents.length > 0 ? freshEmployeeEvents : params.fallbackTodayEvents)
-      .filter((ev) => ev.dateKey === params.baseEvent.dateKey)
-      .sort((a, b) => a.serverTimestampIso.localeCompare(b.serverTimestampIso));
-
-    const eventType = deriveNextQrEventType(sameDayEvents);
-    const fullEvent: Omit<QrEventRecord, 'serverTimestamp' | 'createdAt'> = {
-      ...params.baseEvent,
-      eventType,
-    };
-
-    const existingSnap = await getDoc(recordRef);
-    const updatedEvents = [...sameDayEvents, fullEvent as QrEventRecord];
-    const presence = computePresenceFromQrEvents(updatedEvents);
-    const existingData = existingSnap.exists() ? (existingSnap.data() as DailyRecord) : null;
-
-    const categoryStates = existingData?.categoryStates ?? createInitialCategoryStates();
-    const interruptionMinutes = existingData?.interruptionMinutes ?? 0;
-    const fieldWorkMinutes = existingData?.fieldWorkMinutes ?? 0;
-    const standbyMinutes = existingData?.standbyMinutes ?? 0;
-    const verificationStatus = existingData?.verificationStatus ?? 'NIJE_VERIFICIRANO';
-
-    const hasRecordedTotalTime = !presence.sessionOpen && presence.sequenceValid && updatedEvents.length >= 2;
-    const completeness = evaluateDailyCompleteness({
-      events: updatedEvents,
-      regime: params.regime,
-      workStart: presence.firstArrivalHHmm,
-      workEnd: presence.lastExitHHmm,
-      totalWorkingMinutes: presence.presenceMinutes,
-      hasRecordedTotalTime,
-      interruptionMinutes,
-      fieldWorkMinutes,
-      standbyMinutes,
-      categoryStates,
-      verificationStatus,
-    });
-
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'qr_events', fullEvent.eventId), {
-      ...fullEvent,
-      serverTimestamp: serverTimestamp(),
-      createdAt: serverTimestamp(),
-    });
-
-    if (!existingData) {
-      const newRecord: DailyRecord = {
-        recordId,
-        employeeId: params.employee.uid,
-        employeeName: params.employee.fullName,
-        personCategory: params.employee.personCategory,
-        dateKey: fullEvent.dateKey,
-        regimeId: params.employee.recordingRegimeId,
-        workStart: presence.firstArrivalHHmm,
-        workEnd: presence.lastExitHHmm,
-        totalWorkingMinutes: presence.presenceMinutes,
-        hasRecordedTotalTime,
-        interruptionSummary: '',
-        interruptionMinutes: 0,
-        fieldWorkSummary: '',
-        fieldWorkMinutes: 0,
-        standbySummary: '',
-        standbyMinutes: 0,
-        absenceSummary: '',
-        categoryStates,
-        completenessStatus: completeness.status,
-        completenessFlags: completeness.flags,
-        verificationStatus: 'NIJE_VERIFICIRANO',
-        notes: '',
-        evidenceRef: '',
-        enteredBy: params.employee.uid,
-        enteredByName: params.employee.fullName,
-        entryTimestamp: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      batch.set(recordRef, newRecord);
-    } else if (existingData.verificationStatus !== 'VERIFICIRANO') {
-      batch.update(recordRef, {
-        workStart: presence.firstArrivalHHmm,
-        workEnd: presence.lastExitHHmm,
-        totalWorkingMinutes: presence.presenceMinutes,
-        hasRecordedTotalTime,
-        completenessStatus: completeness.status,
-        completenessFlags: completeness.flags,
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    await batch.commit();
-    return { eventType };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, eventPath);
-  }
-}
-
-export async function recordRejectedQrAttempt(
-  attempt: Omit<QrRejectedAttempt, 'attemptedAt'>,
-): Promise<void> {
-  const path = `qr_rejected_attempts/${attempt.attemptId}`;
-  try {
-    await setDoc(doc(db, 'qr_rejected_attempts', attempt.attemptId), {
-      ...attempt,
-      attemptedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 

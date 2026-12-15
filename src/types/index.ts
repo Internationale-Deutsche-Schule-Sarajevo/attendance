@@ -226,7 +226,8 @@ export interface QrValidationResponse {
   serverTimestampIso: string;
   dateKey: string;
   localTimeHHmm: string;
-  serverSignature?: string;
+  /** Set by the QR server when the scan is accepted (S02). */
+  eventType?: QrEventType;
 }
 
 export type ReportTypeId =
