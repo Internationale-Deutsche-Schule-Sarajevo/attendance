@@ -1,6 +1,6 @@
 # SPRINT 01 — Executable security rules tests
 
-**Status:** PROPOSED — waiting for the Director's approval
+**Status:** APPROVED 2026-12-15 ("Odobravam S01") — in progress
 **Roadmap:** `docs/PHASE_B_ROADMAP.md` (mandate item 4)
 
 ## Goal
