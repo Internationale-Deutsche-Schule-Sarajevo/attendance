@@ -9,7 +9,7 @@ protect.
 |---|---|---|---|
 | **S00** | Commander bootstrap, repository, Firebase rebind, DL-003 removal, first admin | 1, 2 | repo access, visibility, Firebase CLI login, Auth providers |
 | **S01** | Executable rules tests: Vitest + `@firebase/rules-unit-testing` on the emulator — Dirty Dozen, active/deactivated isolation, canonical IDs, immutability | 4 | — |
-| **S02** | QR trust boundary: Cloud Functions v2 (token + validate), Secret Manager, Firestore transaction (replay store `qr_used_tokens` with TTL, `qr_events` / `qr_rejected_attempts`, `daily_records` sync never touching `VERIFICIRANO`), rules lockdown, App Check | 3 | Blaze plan + budget alert (DL-008), reCAPTCHA Enterprise key |
+| **S02** | QR trust boundary (DL-015: free Vercel Hobby function + Admin SDK, not Cloud Functions; secret in Vercel env), Firestore transaction (replay store `qr_used_tokens` with TTL, `qr_events` / `qr_rejected_attempts`, `daily_records` sync never touching `VERIFICIRANO`), rules lockdown, App Check | 3 | school Vercel account; App Check only if free (probe) |
 | **S03** | Exports: replace `xlsx@0.18.5` (`exceljs`), XLSX 1:1 with the 30 columns of `03_DNEVNA_EVIDENCIJA`, embedded UTF-8 font in jsPDF (č ć đ š ž), `npm audit` 0 high/critical | 5 | — |
 | **S04** | Data access: date-range filters + cursor pagination in `firestoreRepo.ts`; employee selectors synced when employees load | 5 | — |
 | **S05** | Go-live: Hosting deploy, authorized domain, live QR scan on a phone with a real `@idss.ba` account, legal review sign-off, DL-012 decisions, tag `v1.0.0` | DoD 6 | DL-012 (a)–(e), live scan |

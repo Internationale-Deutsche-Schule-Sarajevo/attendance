@@ -1,6 +1,6 @@
 # SPRINT 00 — Commander bootstrap, repository and Firebase rebind
 
-**Status:** PROPOSED — waiting for the Director's approval
+**Status:** DONE — approved 2026-12-15, closed 2026-12-15
 **Mode:** FULL (Commander M-20 not applicable: production system)
 **Roadmap:** `docs/PHASE_B_ROADMAP.md`
 
@@ -99,3 +99,58 @@ ACA does on approval (via the signed-in CLI, Identity Toolkit admin API):
 - The app stops working against the AI Studio sandbox once rebound — intended.
 - Until Sprint 02, QR events are still written by the client (Phase A design); the
   production rules must not be opened to staff before Sprint 02 is live.
+
+---
+
+## Close-out (2026-12-15)
+
+### Done Checklist (Commander v1.11.0) — sprint scope
+| Area | Result |
+|---|---|
+| TypeScript `tsc --noEmit` | PASS (0 errors) |
+| No `any` / `@ts-ignore` | PASS (0 in `src/`, `server.ts`) |
+| No TODO, no `console.log` in production code | PASS (one startup log in the dev-only `server.ts`) |
+| Browser console on changed screens | PASS for the sign-in screen (0 errors). The admin workspace was not opened by the ACA (M-24: no session for a real account) — the Director opened it. |
+| Hardcoded hex values | FAIL, Phase A debt: brand colours are literal classes in components; two off-palette values (`#024b82` ×14 hover shade, `#F7F8FA` ×17 surface). Logged for the UI sprint, not fixed here (M-11 scope). |
+| Architecture (repository pattern, layers) | PARTIAL, Phase A: data access goes through `src/infrastructure/firestoreRepo.ts`; no `lib/permissions.ts` — permissions live in `firestore.rules` (DL-001) and move server-side in S02. |
+| Secrets | PASS: guard clean on every commit; web config only in git-ignored `.env.local`; no `VITE_` secret. |
+| Rules deny-by-default | PASS: catch-all `allow read, write: if false`; live ruleset = local file. |
+| Live adversarial pass before real data | OPEN: real data now exists (one admin profile). Emulator matrix in S01; live forged-token / self-escalation pass before staff are invited (S02/S05). |
+| Build | PASS (`vite build`, 0 errors); CI green. |
+| `.env.example` | PASS (names only). |
+| New dependencies | none added; removed `@google/genai`, `esbuild`, `autoprefixer`, `motion` (DL-011, unused). |
+| Test data in production | PASS: none created. |
+| Post-deploy | N/A: no hosting deploy in S00. |
+| Lessons file | PASS: `corrections/SPRINT_00_LESSONS.md`. |
+
+### COMMANDER COMPLIANCE — Sprint 00
+```
+Rules followed without reminder:        14/17
+Rules violated, caught by ACA:          2  (E-8 whole-object dump of auth config incl. hash key;
+                                            M-4 "(default) is free in the console" stated unverified)
+Rules violated, caught by Director:     1  (M-15: the Phase A private account remained in the
+                                            project's public-facing name and IAM owners)
+Rules that slowed work or felt wrong:   none
+New rules suggested by this sprint:     bootstrap asks "is a paid plan acceptable?";
+                                        platform-config probes print an allowlist only;
+                                        takeover into an owner-named repo checks permission first
+```
+
+### HANDOFF NOTE — Sprint 00
+- **Completed:** Commander governance and automation; repository live (public, owner push
+  identity); DL-003 and Google test sign-in removed; env-based web config; `firebase.json`;
+  LLM and AI Studio leftovers removed; CI green; AI Studio database deleted and `(default)`
+  created free (Standard, `europe-west2`, delete protection); rules and indexes deployed and
+  read back; Google provider off; sender name and `bs` locale set; Phase A private account
+  removed from IAM; ID-token refresh fix after e-mail verification; first administrator
+  `direktor@idss.ba` (`role: admin`, `active: true`, read back).
+- **Not completed:** Firebase e-mail subject/body stay Firebase's own `bs` text (not editable
+  on Spark, DL-014); the public-facing name "Attendance" is the Director's console step —
+  not read back (the API needs IAP enabled).
+- **Open risks:** until S02, QR events are written by the client (Phase A design) — do not
+  invite staff. The Director's account has no password (created by Magic link); password
+  sign-in needs "Zaboravljena lozinka?".
+- **Technical debt:** hardcoded colour classes incl. two off-palette shades; `xlsx` high
+  advisory (S03); Phase A architecture deviations listed above.
+- **Next sprint:** S01 — executable rules tests on the emulator (`sprints/SPRINT_01.md`).
+- Lessons captured: 18 entries in corrections/SPRINT_00_LESSONS.md

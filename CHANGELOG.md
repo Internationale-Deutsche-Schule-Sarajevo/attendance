@@ -1,0 +1,9 @@
+# CHANGELOG — IDSS Attendance
+
+[2026-12-15] [S00] Project placed under Commander v1.11.0 (governance, automation, guard)
+[2026-12-15] [S00] Private-address admin exception (DL-003) and Google test sign-in removed
+[2026-12-15] [S00] Firebase web config from environment; bound to attendance-a35ad (default)
+[2026-12-15] [S00] Unused Gemini dependency and AI Studio leftovers removed
+[2026-12-15] [S00] Firestore (default) created free in europe-west2; rules and indexes deployed
+[2026-12-15] [S00] Fix: fresh ID token after e-mail verification before the first profile write
+[2026-12-15] [S00] First administrator promoted in the Firebase Console
