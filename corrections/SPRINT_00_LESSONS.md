@@ -45,6 +45,15 @@ Date: 2026-12-15
 - The Director rejects any paid plan (DL-015). Ask the budget question before planning a
   mandate that names paid-plan services (Cloud Functions, Secret Manager).
 
+- First real sign-up (`@idss.ba`) was refused by the rules: after verification the app
+  called `user.reload()` (client `emailVerified` → true) but kept the cached ID token whose
+  `email_verified` claim was still false; the rules read the token. Phase A never hit it
+  because the private-address bootstrap admin bypassed the profile create path. Fix:
+  `getIdToken(true)` when the claim is false, before the first Firestore write. Removing a
+  bypass exposes the real path — exercise it before the owner does (M-4 "verify", E-19).
+- Firebase project-level names (public-facing name, IAM owners) set by AI Studio carried
+  the private account; a code-only grep could never find them (M-15: every surface).
+
 ## Commander Improvement Candidates
 - Bootstrap Step 2 could ask "Is any paid plan acceptable?" — the Phase B mandate assumed
   Blaze-only services and cost a planning round when the answer was no.

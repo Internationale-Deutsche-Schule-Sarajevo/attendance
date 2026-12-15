@@ -162,6 +162,13 @@ function AttendanceShell() {
   const loadAuthenticatedProfile = useCallback(
     async (user: User) => {
       try {
+        // After e-mail verification, user.reload() updates user.emailVerified but NOT the
+        // cached ID token; Firestore rules read token.email_verified, so a stale token is
+        // refused ("Missing or insufficient permissions"). Force a fresh token once.
+        const tokenResult = await user.getIdTokenResult();
+        if (tokenResult.claims.email_verified !== true) {
+          await user.getIdToken(true);
+        }
         const profile = await ensureEmployeeProfile({
           uid: user.uid,
           email: user.email || '',
