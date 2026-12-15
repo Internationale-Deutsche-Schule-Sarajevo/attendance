@@ -1,6 +1,6 @@
 import { AlertCircle, CheckCircle2, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { IdssAccentStripe, IdssBauhausMosaic, IdssLogo } from '../../components/IdssBrandBar';
+import { IdssAccentStripe, IdssEmblemTile, IdssLogo } from '../../components/IdssBrandBar';
 import { INSTITUTION_NAME, REGULATORY_REFERENCE } from '../../domain/bosnianDictionary';
 import { LegalFooterBar } from '../legal/LegalDocumentsModal';
 import { PWAInstallButton } from '../pwa/PWAControls';
@@ -103,7 +103,7 @@ export function AuthScreen({
               </div>
 
               <div className="hidden xl:block w-28 shrink-0 pt-1">
-                <IdssBauhausMosaic />
+                <IdssEmblemTile className="aspect-square w-full rounded-xl" />
               </div>
             </div>
 

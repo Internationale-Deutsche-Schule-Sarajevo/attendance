@@ -268,7 +268,7 @@ export function AdminWorkspace({
       {/* Desktop Edge Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:sticky lg:top-20 rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
-          <IdssEmblemTile className="w-10 h-10 shrink-0" />
+          <IdssEmblemTile className="w-10 h-10 shrink-0 rounded-md" />
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#035EA1]">
               Uprava i evidencija

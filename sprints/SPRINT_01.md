@@ -93,4 +93,4 @@ New rules suggested by this sprint:     pin known security gaps with an expected
 - **Risks:** G2 and G3 stay open until S02; staff are not invited before then.
 - **Technical debt:** emulator on JDK 21 — firebase-tools 16 will need JDK 25 (CI pins 21).
 - **Next sprint:** S02 — QR trust boundary on a free Vercel Hobby function (DL-015).
-- Lessons captured: 6 entries in corrections/SPRINT_01_LESSONS.md
+- Lessons captured: 7 entries in corrections/SPRINT_01_LESSONS.md
