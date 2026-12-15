@@ -186,4 +186,19 @@ SUPERSEDED.
   delete protection ENABLED (read back). The free path works; Supabase is not needed.
   Rules dry run: `firestore.rules` compiles.
 
+## DL-016 — The Phase A private account leaves the Firebase project
+- **Date:** 2026-12-15 — **Status:** ACCEPTED (Director: "Aplikacija se zove Attendance …
+  [the Phase A private account] se ne smije nigdje pojavljivati")
+- **Found:** the first real Firebase e-mail (sign-in link to the Director's `@idss.ba`
+  address, 2026-12-15 23:19) named the app "<Phase A private Gmail>'s Apps": the project's
+  public-facing name (OAuth brand) was set by AI Studio from the Phase A private account.
+  IAM read-back: that account is still `roles/owner` of `attendance-a35ad`, next to the
+  school Gmail account idsssarajevo.
+- **Decision:** public-facing name → "Attendance" (Director, Firebase Console → Project
+  settings); support e-mail → the school account; the Phase A private account is removed
+  from the project IAM (ACA, on the Director's explicit go — a permission change).
+- **E-mail language:** Firebase sends the `bs` locale text in Latin script with
+  Croatian-leaning wording ("e-adresa", "Zahvaljujemo"); body edits are blocked on Spark
+  (DL-014). Accepted as is unless the Director objects.
+
 
