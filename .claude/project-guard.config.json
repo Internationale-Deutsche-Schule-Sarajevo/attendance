@@ -27,7 +27,7 @@
     },
     {
       "pattern": "QR_HMAC_SECRET\\s*[=:]\\s*[\"']?[A-Za-z0-9+/_-]{16,}",
-      "reason": "A real QR_HMAC_SECRET value must never appear in a tracked file. It lives only in Firebase Secret Manager."
+      "reason": "A real QR_HMAC_SECRET value must never appear in a tracked file. It lives only as a Cloudflare Worker secret (DL-018)."
     },
     {
       "pattern": "[A-Za-z0-9._%+-]+@(gmail|googlemail|yahoo|hotmail|outlook|live|icloud|me|gmx|web|bih\\.net|aol|protonmail)\\.[a-z.]{2,}",
