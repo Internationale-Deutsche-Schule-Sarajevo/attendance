@@ -63,6 +63,22 @@ export function appsScriptMailer(url: string, secret: string): MailSender {
   };
 }
 
+/**
+ * Resend (same account and verified idss.ba domain as the school's Chronos app). The sender
+ * address and the key are Worker secrets, never in source control.
+ */
+export function resendMailer(apiKey: string, from: string): MailSender {
+  return async (m) => {
+    if (!/^[a-z0-9._%+-]+@idss\.ba$/.test(m.to)) return false;
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: `IDSS Attendance <${from}>`, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+    }).catch(() => null);
+    return Boolean(res?.ok);
+  };
+}
+
 export function previousMonthKey(dateKey: string): string {
   const y = Number(dateKey.slice(0, 4));
   const m = Number(dateKey.slice(5, 7));

@@ -13,7 +13,7 @@
  * transaction / issue check) → Zod validation (inside `validateScan`). CORS is an allowlist.
  */
 import { personAction, sessionRevoked } from './admin';
-import { appsScriptMailer, runMonthlyJob, sendTestMail, type MailSender } from './monthly';
+import { appsScriptMailer, resendMailer, runMonthlyJob, sendTestMail, type MailSender } from './monthly';
 import { AuthError, JwksCache, ServiceAccountTokenSource, verifyFirebaseIdToken } from './auth';
 import { Firestore } from './firestore';
 import { fcmSender, notifyCorrectionRequest, runDailyCheck, sendTestPush, type PushSender } from './push';
@@ -34,6 +34,10 @@ export interface Env {
   MAIL_SCRIPT_URL?: string;
   /** Secret: shared with that script (Script Properties), never in source control. */
   MAIL_SCRIPT_SECRET?: string;
+  /** Secret: Resend API key (school account, idss.ba verified) — preferred over the Apps Script. */
+  RESEND_API_KEY?: string;
+  /** Secret: sender address on idss.ba. */
+  RESEND_FROM_EMAIL?: string;
   /** Local development / tests only: Firestore emulator host, e.g. 127.0.0.1:8080. */
   FIRESTORE_EMULATOR_HOST?: string;
 }
@@ -128,7 +132,7 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
       throw new AuthError('Odjavljeni ste sa svih uređaja. Prijavite se ponovo.', 401);
     }
     if (isMailTest) {
-      const mail = opts.mail ?? (env.MAIL_SCRIPT_URL && env.MAIL_SCRIPT_SECRET ? appsScriptMailer(env.MAIL_SCRIPT_URL, env.MAIL_SCRIPT_SECRET) : undefined);
+      const mail = opts.mail ?? mailSender(env);
       const r = await sendTestMail({ db: ctx.db, now, mail }, user.uid, env.APP_ORIGIN);
       return json(r.body, r.status, cors);
     }
@@ -187,8 +191,15 @@ export async function scheduledCheck(env: Env, opts: { now?: () => Date; send?: 
 export async function scheduledMonthly(env: Env, opts: { now?: () => Date; send?: PushSender; mail?: MailSender; force?: boolean } = {}) {
   const now = opts.now ?? (() => new Date());
   const ctx = buildContext(env, now);
-  const mail = opts.mail ?? (env.MAIL_SCRIPT_URL && env.MAIL_SCRIPT_SECRET ? appsScriptMailer(env.MAIL_SCRIPT_URL, env.MAIL_SCRIPT_SECRET) : undefined);
+  const mail = opts.mail ?? mailSender(env);
   return runMonthlyJob({ db: ctx.db, now, send: opts.send ?? pushSender(env), mail }, { force: opts.force, appUrl: env.APP_ORIGIN });
+}
+
+/** Resend when configured (idss.ba mail server accepts it), else the Apps Script, else none. */
+function mailSender(env: Env): MailSender | undefined {
+  if (env.RESEND_API_KEY && env.RESEND_FROM_EMAIL) return resendMailer(env.RESEND_API_KEY.trim(), env.RESEND_FROM_EMAIL.trim().replace(/^"|"$/g, ''));
+  if (env.MAIL_SCRIPT_URL && env.MAIL_SCRIPT_SECRET) return appsScriptMailer(env.MAIL_SCRIPT_URL, env.MAIL_SCRIPT_SECRET);
+  return undefined;
 }
 
 export default {

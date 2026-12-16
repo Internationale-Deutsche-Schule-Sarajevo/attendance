@@ -333,3 +333,12 @@ monthly report is created by the Worker's 07:00 run. Cost 0.
    lesson (existing S04 check); the statistics norm column counts other staff only.
 **How:** `dayControl` returns `workStartBy` / `workEndBy` per person; school default in
 `settings/work_rules` (`staffStartTime`, `staffEndTime`), editable on the "Danas" board. Cost 0.
+
+## DL-026 — Monthly report e-mail through Resend, like Chronos (2026-12-17)
+**Status:** ACCEPTED (Director: "iskoristi DNS sa projekta Chronos")
+The Apps Script e-mail left Google but never reached @idss.ba: idss.ba mail is hosted at
+Crohost and its SPF does not allow Google to send for the domain. The school's Chronos app
+already sends through Resend with idss.ba verified (DKIM `resend._domainkey`, `send.idss.ba`).
+The Worker now prefers Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` as Worker secrets, set
+by the Director himself) and keeps the Apps Script only as a fallback. Recipients limited to
+@idss.ba. Cost 0 (Resend free tier: 100 e-mails a day, 3,000 a month).

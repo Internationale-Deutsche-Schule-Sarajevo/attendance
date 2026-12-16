@@ -167,3 +167,25 @@ describe('POST /api/mail/test', () => {
     expect((await call('POST', '/api/mail/test', { token: await idToken('admin1') })).status).toBe(409);
   });
 });
+
+describe('Resend mailer', () => {
+  it('posts one message from the school sender; refuses non-school recipients', async () => {
+    const { resendMailer } = await import('../../worker/src/monthly');
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response('{"id":"x"}', { status: 200 });
+    }) as typeof fetch;
+    try {
+      const m = resendMailer('test-key', 'posiljalac@idss.ba');
+      expect(await m({ to: 'ana@idss.ba', subject: 'S', text: 'T', html: '<p>H</p>' })).toBe(true);
+      expect(await m({ to: 'ana@example.com', subject: 'S', text: 'T', html: 'H' })).toBe(false);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe('https://api.resend.com/emails');
+      expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ from: 'IDSS Attendance <posiljalac@idss.ba>', to: ['ana@idss.ba'], subject: 'S' });
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+});
