@@ -136,3 +136,13 @@ into `PRESCHOOL_CALENDAR_2026_27`; stored in `settings/preschool_calendar`, own 
 Winter holidays 21.12.2026–03.01.2027; summer holidays 12.–31.07.2027 (open in August); staff
 training days (25.09., 16.04.) and spring holidays are working days (answer 2). Unit 44/44,
 rules 320/320 (with pre-school calendar checks), worker 26/26, build 0, guard clean.
+
+## Deploy record (2026-12-16, Director's go "objavi")
+- Firestore rules released 2026-12-16T02:03:25Z; live ruleset read back identical to local
+  (28,410 chars; `preschool_calendar` and `staff` present).
+- QR Worker version 4908d9f7 (correction push + calendar/timetable-aware 18:00 check);
+  crons 0 16 / 0 17 UTC; health 200; `/api/push/correction` without token 401.
+- Hosting `https://attendance-a35ad.web.app`: build of b22d5f7 (+ UX fixes 198b4f1); `/`,
+  `/push-sw.js`, manifest 200; live bundle = local build, contains the new tabs; no secrets in `dist`.
+- Still open: live setup (staff list, timetable load, replacement link, both calendars saved),
+  live lateness test with the Director, tag `s04-done`.
