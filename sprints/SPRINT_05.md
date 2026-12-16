@@ -50,8 +50,11 @@ PDF/Excel reports, audit and QR history, anomaly list, 18:00 push, S04 lesson co
    records stand; when a correction is approved later, a corrected version is sent automatically
    and the first one stays on record.
 
-## Build status (2026-12-16, not deployed)
-Built and tested locally, waiting for the Director's go to publish:
+## Build status (2026-12-16, DEPLOYED — Director: "Objavi S05")
+Deployed 2026-12-16 after the Director's go. Read-back: rules identical to commit (31,110 chars);
+Worker version 1145b7fc, crons 05/06/16/17 UTC, /api/health 200, /api/admin/person without
+token 401; hosting /, /push-sw.js, manifest 200; live bundle contains the new screens; no
+secrets in dist. E-mail of the monthly report is off until the Director's step 6.
 - "Danas" board on the overview; "Statistika" tab (month / school year / range, groups, top lists,
   Excel / PDF, full archive Excel + JSON); person card from every list (block, unblock, role,
   archive, restore, sign out of all devices, delete only without records, approve / reject,
