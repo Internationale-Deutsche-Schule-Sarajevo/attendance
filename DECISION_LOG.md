@@ -263,3 +263,13 @@ SUPERSEDED.
   a scan outside 06:00–22:00; a working day with no scan and no recorded absence.
   Each push links to the "Zahtijeva pažnju" list (DL-019).
 - **Scope:** Sprint 03, together with DL-019.
+
+## DL-021 — Camera readiness handled by the app on every device
+
+- **Date:** 2026-12-16 · **Status:** ACCEPTED (Director: "Neka svaki uređaj provjerava i
+  osigurava da korisnik ima uključenu kameru … Ovo treba podesiti automatski za bilo koji uređaj.")
+- **Decision:** The scanner checks camera state itself, asks through the browser's own
+  dialog, shows device-specific steps when blocked, resumes automatically once allowed, and
+  always offers the photo fallback. A web page cannot grant itself camera access; the
+  user's one-time "Dozvoli" per device remains necessary and is stated plainly in the UI.
+- **Scope:** Sprint 03.

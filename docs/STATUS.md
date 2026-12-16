@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-16
 **Commander:** v1.11.0
-**Current sprint:** Sprint 02 DONE (tag s02-done). Next: Sprint 03 proposal (DL-019 verification by exception, DL-020 push on anomalies, exports, print layout).
+**Current sprint:** Sprint 02 DONE (tag s02-done). Sprint 03 PROPOSED (sprints/SPRINT_03.md) — awaits approval.
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
