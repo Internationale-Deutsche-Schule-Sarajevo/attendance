@@ -248,3 +248,16 @@ SUPERSEDED.
   copies; flagged days stay open until resolved. Each lock is written to the audit trail.
 - **Scope:** Sprint 03 (with the exports). The four category states and the rule that a
   `VERIFICIRANO` record is never overwritten stay unchanged.
+
+## DL-020 — Push notification to admins when something does not add up
+
+- **Date:** 2026-12-16 · **Status:** ACCEPTED in principle (Director: "Ako nešto nije logično
+  onda me sistem obavijesti s push porukom"); the list of checks awaits the Director's confirmation.
+- **Decision:** Firebase Cloud Messaging web push (free) sent by the QR Worker; a Cloudflare
+  Cron Trigger (free) runs the checks. No paid service. Push reaches a phone only where the
+  app is installed to the home screen (iPhone: iOS 16.4 or later) and notifications are allowed.
+- **Proposed checks (daily, 18:00 Sarajevo; recipients: active admins):** arrival without
+  departure; working day over 12 h; three or more rejected scans by one person in a day;
+  a scan outside 06:00–22:00; a working day with no scan and no recorded absence.
+  Each push links to the "Zahtijeva pažnju" list (DL-019).
+- **Scope:** Sprint 03, together with DL-019.
