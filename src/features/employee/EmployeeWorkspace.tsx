@@ -1,3 +1,5 @@
+import { signalFeedback } from '../../lib/feedback';
+import { notifyAdminsOfCorrectionRequest } from '../../lib/push';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
@@ -119,16 +121,19 @@ export function EmployeeWorkspace({
     setRequestNotice(null);
     setRequestError(null);
     try {
-      await submitCorrectionRequest({
+      const requestId = await submitCorrectionRequest({
         employee,
         dateKey: values.dateKey,
         description: values.description,
         requestedChange: values.requestedChange,
       });
       reset({ dateKey: todayKey, description: '', requestedChange: '' });
-      setRequestNotice('Zahtjev za ispravku je uspješno poslan administratoru evidencije.');
+      void notifyAdminsOfCorrectionRequest(requestId);
+      signalFeedback({ kind: 'success', title: 'Zahtjev poslan', detail: 'Administrator dobija obavijest na telefon.' });
+      setRequestNotice('Zahtjev za ispravku je poslan. Administrator dobija obavijest i vidi ga u aplikaciji (Pregled ustanove → Zahtjevi za ispravku).');
       await onRefresh();
     } catch (err) {
+      signalFeedback({ kind: 'error', title: 'Zahtjev nije poslan', detail: 'Pokušajte ponovo.' });
       setRequestError(
         err instanceof Error
           ? `Slanje zahtjeva nije uspjelo: ${err.message}`

@@ -230,7 +230,7 @@ export async function submitCorrectionRequest(params: {
   dateKey: string;
   description: string;
   requestedChange: string;
-}): Promise<void> {
+}): Promise<string> {
   const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const path = `correction_requests/${requestId}`;
   try {
@@ -252,6 +252,7 @@ export async function submitCorrectionRequest(params: {
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
+  return requestId;
 }
 
 export async function fetchCorrectionRequests(employeeId?: string, maxItems = 100): Promise<CorrectionRequest[]> {

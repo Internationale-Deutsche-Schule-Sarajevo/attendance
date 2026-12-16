@@ -12,7 +12,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { LogOut } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from './components/IdssBrandBar';
 import { ROLE_LABELS } from './domain/bosnianDictionary';
 import { AdminWorkspace } from './features/admin/AdminWorkspace';
@@ -41,6 +41,7 @@ import {
   isAllowedInstitutionalEmail,
   testFirestoreConnection,
 } from './lib/firebase/client';
+import { signalFeedback } from './lib/feedback';
 import type {
   AuditCorrection,
   CorrectionRequest,
@@ -62,6 +63,8 @@ function AttendanceShell() {
   const [pendingEmailLinkHref, setPendingEmailLinkHref] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [offlineWarning, setOfflineWarning] = useState(false);
+  /** True while the sign-in screen is shown, so a restored session on reload stays silent. */
+  const signInScreenShown = useRef(false);
 
   const [workspaceMode, setWorkspaceMode] = useState<'employee' | 'admin'>('employee');
   const [regimes, setRegimes] = useState<RecordingRegime[]>(DEFAULT_REGIMES);
@@ -247,6 +250,21 @@ function AttendanceShell() {
     });
     return unsub;
   }, [loadAuthenticatedProfile]);
+
+  // Sound + full-screen signal for sign-in outcomes (Director, 2026-12-16).
+  useEffect(() => {
+    if (authReady && !employeeProfile) signInScreenShown.current = true;
+    if (employeeProfile && signInScreenShown.current) {
+      signInScreenShown.current = false;
+      signalFeedback({ kind: 'success', title: 'Prijava uspješna', detail: employeeProfile.fullName });
+    }
+  }, [authReady, employeeProfile]);
+  useEffect(() => {
+    if (authError) signalFeedback({ kind: 'error', title: 'Prijava nije uspjela', detail: authError });
+  }, [authError]);
+  useEffect(() => {
+    if (authInfo) signalFeedback({ kind: 'success', title: 'Poslano', detail: 'Provjerite svoj @idss.ba email.' });
+  }, [authInfo]);
 
   const mapAuthErrorMessage = (err: unknown, fallback: string): string => {
     const msg = err instanceof Error ? err.message : String(err);

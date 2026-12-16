@@ -5,13 +5,14 @@
  *          GET  /api/qr/token?kioskId=…   (active admin / management)
  *          POST /api/qr/validate          (active @idss.ba employee)
  *          POST /api/push/test            (active admin: test push to own devices, S03)
+ *          POST /api/push/correction      (author of a fresh correction request → push to admins)
  * Cron:    daily check at 18:00 Sarajevo → push to admins (S03, DL-020)
  * Every QR route: authentication (Firebase ID token) → authorisation (profile in the
  * transaction / issue check) → Zod validation (inside `validateScan`). CORS is an allowlist.
  */
 import { AuthError, JwksCache, ServiceAccountTokenSource, verifyFirebaseIdToken } from './auth';
 import { Firestore } from './firestore';
-import { fcmSender, runDailyCheck, sendTestPush, type PushSender } from './push';
+import { fcmSender, notifyCorrectionRequest, runDailyCheck, sendTestPush, type PushSender } from './push';
 import { issueKioskToken, sarajevoParts, validateScan, type QrContext } from './qr';
 
 export interface Env {
@@ -103,7 +104,8 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
   const isToken = url.pathname === '/api/qr/token' && request.method === 'GET';
   const isValidate = url.pathname === '/api/qr/validate' && request.method === 'POST';
   const isPushTest = url.pathname === '/api/push/test' && request.method === 'POST';
-  if (!isToken && !isValidate && !isPushTest) return json({ error: 'Nije pronađeno.' }, 404, cors);
+  const isPushCorrection = url.pathname === '/api/push/correction' && request.method === 'POST';
+  if (!isToken && !isValidate && !isPushTest && !isPushCorrection) return json({ error: 'Nije pronađeno.' }, 404, cors);
 
   try {
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
@@ -113,6 +115,16 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
 
     if (isPushTest) {
       const r = await sendTestPush({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, user.uid);
+      return json(r.body, r.status, cors);
+    }
+    if (isPushCorrection) {
+      let payload: unknown = null;
+      try {
+        payload = await request.json();
+      } catch {
+        payload = null;
+      }
+      const r = await notifyCorrectionRequest({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, user.uid, payload);
       return json(r.body, r.status, cors);
     }
     if (isToken) {

@@ -60,3 +60,14 @@ export async function sendTestPush(): Promise<{ ok: boolean; message: string }> 
   if (!res.ok) return { ok: false, message: body.error ?? 'Probna obavijest nije poslana.' };
   return { ok: true, message: `Probna obavijest poslana na ${body.sent ?? 0} uređaj(a).` };
 }
+
+/** Tells the administrators that a correction request arrived. Best effort: the request is already saved. */
+export async function notifyAdminsOfCorrectionRequest(requestId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) return;
+  await fetch(qrApiUrl('/api/push/correction'), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requestId }),
+  }).catch(() => undefined);
+}

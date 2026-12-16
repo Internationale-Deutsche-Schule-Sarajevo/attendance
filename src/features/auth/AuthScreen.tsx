@@ -79,110 +79,12 @@ export function AuthScreen({
         </div>
       </header>
 
-      {/* Edge-to-edge 12-column split architectural layout */}
-      <main className="grid w-full flex-1 lg:grid-cols-12 items-stretch">
-        {/* Left Institutional Architectural Panel */}
-        <section className="lg:col-span-6 flex flex-col justify-between bg-[#F7F8FA] px-5 py-8 sm:px-10 lg:px-14 lg:py-12">
-          <div className="space-y-8">
-            <div className="flex items-start justify-between gap-6">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
-                  <span>{INSTITUTION_NAME}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Sarajevo</span>
-                </div>
-
-                <h1 className="mt-3 text-3xl sm:text-4xl xl:text-[2.65rem] font-extrabold tracking-tight text-[#000000] leading-[1.12] text-balance">
-                  Službena evidencija prisustva i radnog vremena
-                </h1>
-
-                <p className="mt-4 max-w-xl text-sm sm:text-base text-slate-700 leading-relaxed">
-                  Centralizovani PWA sistem za evidenciju dolazaka, izlazaka i povrataka putem
-                  dinamičkog QR koda te vođenje zakonskih evidencija za sve zaposlenike ustanove.
-                </p>
-              </div>
-
-              <div className="hidden xl:block w-28 shrink-0 pt-1">
-                <IdssEmblemTile className="aspect-square w-full rounded-xl" />
-              </div>
-            </div>
-
-            <div className="border-t border-slate-200 pt-6">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#035EA1]">
-                <ShieldCheck className="h-4 w-4 text-[#035EA1]" />
-                <span>Ključni principi rada</span>
-              </div>
-
-              <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                <div className="border-t border-slate-200 pt-3">
-                  <p className="text-xs font-bold text-[#035EA1] tabular-nums">01.</p>
-                  <p className="mt-1 text-sm font-bold text-[#000000]">
-                    Nezavisna @idss.ba prijava
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                    Jednokratni Magic link ili institucionalna lozinka za @idss.ba adrese, bez
-                    zavisnosti od Google Workspace-a.
-                  </p>
-                </div>
-
-                <div className="border-t border-slate-200 pt-3">
-                  <p className="text-xs font-bold text-[#08ABE6] tabular-nums">02.</p>
-                  <p className="mt-1 text-sm font-bold text-[#000000]">
-                    Autoritativno vrijeme servera
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                    Svaki kriptografski potpisan QR događaj dobija isključivo UTC / Europe/Sarajevo
-                    vremenski žig.
-                  </p>
-                </div>
-
-                <div className="border-t border-slate-200 pt-3">
-                  <p className="text-xs font-bold text-[#FFCB29] tabular-nums">03.</p>
-                  <p className="mt-1 text-sm font-bold text-[#000000]">
-                    Obrazac 03_DNEVNA_EVIDENCIJA
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                    Neograničeni parovi izlazaka i povrataka, plus odvojeno vođenje svih 16
-                    zakonskih kategorija.
-                  </p>
-                </div>
-
-                <div className="border-t border-slate-200 pt-3">
-                  <p className="text-xs font-bold text-[#E8262C] tabular-nums">04.</p>
-                  <p className="mt-1 text-sm font-bold text-[#000000]">
-                    Nepromjenjivost i A4 štampa
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                    Izvorni QR događaji se nikada ne brišu, svaka korekcija ima obrazloženje, a
-                    izvještaji su spremni za štampu.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-600">
-            Pravni osnov: {REGULATORY_REFERENCE}
-          </div>
-        </section>
-
-        {/* Right Interactive Authentication Canvas */}
-        <section className="lg:col-span-6 flex flex-col justify-center bg-white border-t lg:border-t-0 lg:border-l border-slate-200 px-5 py-8 sm:px-10 lg:px-14 lg:py-12">
-          <div className="mx-auto w-full max-w-xl">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#035EA1]">
-              <span>Pristup za zaposlenike i upravu</span>
-              <span aria-hidden="true">·</span>
-              <span>@idss.ba</span>
-            </div>
-
-            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#000000] text-balance">
-              Prijavite se u sistem evidencije
-            </h2>
-            <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Unesite svoju službenu <strong>@idss.ba</strong> email adresu. Prilikom prvog ulaska
-              dobijate jednokratni <strong>Magic link</strong> na službeni sandučić, čime se račun
-              odmah aktivira i verificira.
-            </p>
+      <main className="flex w-full flex-1 flex-col">
+        {/* Sign-in first, always on top (Director, 2026-12-16); everything else below. */}
+        <section className="bg-white border-b border-slate-200 px-5 pt-6 pb-8 sm:px-10 sm:pt-10">
+          <div className="mx-auto w-full max-w-md">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#000000]">Prijava</h1>
+            <p className="mt-1 text-sm text-slate-600">Službena <strong>@idss.ba</strong> adresa.</p>
 
             {offlineWarning && (
               <div className="mt-4 rounded-lg border border-[#FFCB29] bg-[#FFCB29]/15 p-3.5 text-sm text-[#000000]">
@@ -296,6 +198,7 @@ export function AuthScreen({
                 </label>
                 <input
                   id="auth-email"
+                  autoFocus
                   type="email"
                   required
                   autoComplete="email"
@@ -361,11 +264,96 @@ export function AuthScreen({
                         : 'Aktiviraj račun lozinkom i pošalji verifikaciju'}
               </button>
             </form>
+          </div>
+        </section>
 
-            <p className="mt-4 text-xs text-slate-500">
-              Neprijavljeni, neverificirani i vanjski računi izvan domene @idss.ba automatski se
-              odbijaju na serveru i u sigurnosnim pravilima baze podataka.
+        {/* About the system — below the sign-in */}
+        <section className="bg-[#F7F8FA] px-5 py-8 sm:px-10 lg:px-14">
+          <div className="mx-auto w-full max-w-5xl">
+            <p className="mb-6 text-xs text-slate-600">
+              Prijava je moguća samo sa verificiranim službenim računom @idss.ba; ostali računi se automatski odbijaju.
             </p>
+          <div className="space-y-8">
+            <div className="flex items-start justify-between gap-6">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                  <span>{INSTITUTION_NAME}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Sarajevo</span>
+                </div>
+
+                <h2 className="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-[#000000] leading-[1.12] text-balance">
+                  Službena evidencija prisustva i radnog vremena
+                </h2>
+
+                <p className="mt-4 max-w-xl text-sm sm:text-base text-slate-700 leading-relaxed">
+                  Centralizovani PWA sistem za evidenciju dolazaka, izlazaka i povrataka putem
+                  dinamičkog QR koda te vođenje zakonskih evidencija za sve zaposlenike ustanove.
+                </p>
+              </div>
+
+              <div className="hidden xl:block w-28 shrink-0 pt-1">
+                <IdssEmblemTile className="aspect-square w-full rounded-xl" />
+              </div>
+            </div>
+
+            <div className="border-t border-slate-200 pt-6">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#035EA1]">
+                <ShieldCheck className="h-4 w-4 text-[#035EA1]" />
+                <span>Ključni principi rada</span>
+              </div>
+
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                <div className="border-t border-slate-200 pt-3">
+                  <p className="text-xs font-bold text-[#035EA1] tabular-nums">01.</p>
+                  <p className="mt-1 text-sm font-bold text-[#000000]">
+                    Nezavisna @idss.ba prijava
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    Jednokratni Magic link ili institucionalna lozinka za @idss.ba adrese, bez
+                    zavisnosti od Google Workspace-a.
+                  </p>
+                </div>
+
+                <div className="border-t border-slate-200 pt-3">
+                  <p className="text-xs font-bold text-[#08ABE6] tabular-nums">02.</p>
+                  <p className="mt-1 text-sm font-bold text-[#000000]">
+                    Autoritativno vrijeme servera
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    Svaki kriptografski potpisan QR događaj dobija isključivo UTC / Europe/Sarajevo
+                    vremenski žig.
+                  </p>
+                </div>
+
+                <div className="border-t border-slate-200 pt-3">
+                  <p className="text-xs font-bold text-[#FFCB29] tabular-nums">03.</p>
+                  <p className="mt-1 text-sm font-bold text-[#000000]">
+                    Obrazac 03_DNEVNA_EVIDENCIJA
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    Neograničeni parovi izlazaka i povrataka, plus odvojeno vođenje svih 16
+                    zakonskih kategorija.
+                  </p>
+                </div>
+
+                <div className="border-t border-slate-200 pt-3">
+                  <p className="text-xs font-bold text-[#E8262C] tabular-nums">04.</p>
+                  <p className="mt-1 text-sm font-bold text-[#000000]">
+                    Nepromjenjivost i A4 štampa
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                    Izvorni QR događaji se nikada ne brišu, svaka korekcija ima obrazloženje, a
+                    izvještaji su spremni za štampu.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8 border-t border-slate-200 pt-4 text-xs text-slate-600">
+            Pravni osnov: {REGULATORY_REFERENCE}
+          </div>
           </div>
         </section>
       </main>

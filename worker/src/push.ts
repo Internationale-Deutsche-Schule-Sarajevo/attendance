@@ -156,3 +156,39 @@ export async function sendTestPush(ctx: PushContext, uid: string): Promise<{ sta
   });
   return { status: 200, body: { devices: own.length, ...r } };
 }
+
+/**
+ * "Pošalji zahtjev administratoru": tells active admins that a correction request arrived
+ * (Director, 2026-12-16). Only the request's own author can trigger it, only for a fresh
+ * request, and only once per request (push_log is create-only). No names in the push.
+ */
+export async function notifyCorrectionRequest(
+  ctx: PushContext,
+  uid: string,
+  body: unknown,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const requestId = (body as { requestId?: unknown } | null)?.requestId;
+  if (typeof requestId !== 'string' || !/^req-[a-z0-9-]{5,60}$/.test(requestId)) {
+    return { status: 400, body: { error: 'Neispravan zahtjev.' } };
+  }
+  const req = await ctx.db.get(`correction_requests/${requestId}`);
+  const createdAt = req?.createdAt instanceof Date ? req.createdAt.getTime() : Date.parse(String(req?.createdAt ?? ''));
+  if (!req || req.employeeId !== uid || req.status !== 'PODNESEN' || !(ctx.now().getTime() - createdAt < 15 * 60_000)) {
+    return { status: 404, body: { error: 'Zahtjev nije pronađen.' } };
+  }
+  try {
+    await ctx.db.commit([
+      { docPath: `push_log/${requestId}`, mode: 'create', data: { kind: 'CORRECTION_REQUEST', uid, sentAt: ctx.now() } },
+    ]);
+  } catch {
+    return { status: 200, body: { alreadyNotified: true } };
+  }
+  const { tokens } = await activeAdminTokens(ctx.db);
+  const d = String(req.dateKey ?? '');
+  const r = await deliver(ctx, tokens, {
+    title: 'Attendance: novi zahtjev za ispravku',
+    body: `Zaposlenik je poslao zahtjev za ispravku evidencije${d.length === 10 ? ` za ${d.slice(8, 10)}.${d.slice(5, 7)}.` : ''}. Otvorite Pregled ustanove.`,
+    link: '/?tab=dashboard',
+  });
+  return { status: 200, body: { devices: tokens.length, ...r } };
+}

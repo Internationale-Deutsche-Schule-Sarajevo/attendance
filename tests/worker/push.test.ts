@@ -96,3 +96,42 @@ describe('POST /api/push/test', () => {
     expect((await call('POST', '/api/push/test', { send })).status).toBe(401);
   });
 });
+
+describe('POST /api/push/correction', () => {
+  const req = (id: string, overrides: Record<string, unknown> = {}) =>
+    seed(`correction_requests/${id}`, {
+      requestId: id,
+      employeeId: 'empA',
+      employeeName: 'Zaposlenik empA',
+      dateKey: '2026-12-15',
+      status: 'PODNESEN',
+      createdAt: new Date(clock.ms - 60_000),
+      ...(overrides as Record<string, never>),
+    });
+
+  it('author of a fresh request → one push to admin devices, once, no names', async () => {
+    await req('req-1-abcde');
+    const first = await call('POST', '/api/push/correction', { token: await idToken('empA'), body: { requestId: 'req-1-abcde' }, send });
+    expect(first.status).toBe(200);
+    expect(first.body).toMatchObject({ sent: 1 });
+    expect(sent[0].message.title).toBe('Attendance: novi zahtjev za ispravku');
+    expect(sent[0].message.body).toContain('15.12.');
+    expect(sent[0].message.body).not.toMatch(/Zaposlenik empA/);
+    const again = await call('POST', '/api/push/correction', { token: await idToken('empA'), body: { requestId: 'req-1-abcde' }, send });
+    expect(again.body).toMatchObject({ alreadyNotified: true });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("someone else's, old, handled or unknown request → 404/400, no push", async () => {
+    await req('req-2-abcde');
+    await req('req-3-abcde', { createdAt: new Date(clock.ms - 60 * 60_000) });
+    await req('req-4-abcde', { status: 'ODOBREN' });
+    const t = await idToken('empA');
+    expect((await call('POST', '/api/push/correction', { token: await idToken('empB'), body: { requestId: 'req-2-abcde' }, send })).status).toBe(404);
+    expect((await call('POST', '/api/push/correction', { token: t, body: { requestId: 'req-3-abcde' }, send })).status).toBe(404);
+    expect((await call('POST', '/api/push/correction', { token: t, body: { requestId: 'req-4-abcde' }, send })).status).toBe(404);
+    expect((await call('POST', '/api/push/correction', { token: t, body: { requestId: 'req-9-zzzzz' }, send })).status).toBe(404);
+    expect((await call('POST', '/api/push/correction', { token: t, body: { requestId: '../x' }, send })).status).toBe(400);
+    expect(sent).toHaveLength(0);
+  });
+});

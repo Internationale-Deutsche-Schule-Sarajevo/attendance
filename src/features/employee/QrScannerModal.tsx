@@ -1,5 +1,8 @@
 import jsQR from 'jsqr';
 import { Camera, CheckCircle2, ClipboardPaste, RefreshCw, ShieldAlert, X } from 'lucide-react';
+import { signalFeedback } from '../../lib/feedback';
+
+const SCAN_TITLES = { DOLAZAK: 'Dolazak evidentiran', IZLAZAK: 'Izlazak evidentiran', POVRATAK: 'Povratak evidentiran' } as const;
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { IdssAccentStripe } from '../../components/IdssBrandBar';
 import { deriveNextQrEventType } from '../../domain/attendanceLogic';
@@ -107,6 +110,7 @@ export function QrScannerModal({
           const reasonMessage = data.reasonMessage || data.error || 'QR kod nije važeći.';
           setStatusKind('error');
           setStatusMessage(reasonMessage);
+          signalFeedback({ kind: 'error', title: 'Skeniranje odbijeno', detail: reasonMessage });
           processingRef.current = false;
           setSubmitting(false);
           return;
@@ -118,9 +122,11 @@ export function QrScannerModal({
         setStatusMessage(
           `${QR_SUCCESS_MESSAGES[data.eventType]} (Serversko vrijeme: ${data.localTimeHHmm})`,
         );
+        signalFeedback({ kind: 'success', title: SCAN_TITLES[data.eventType], detail: `Vrijeme: ${data.localTimeHHmm}` });
         await onSuccessRecorded();
       } catch (err) {
         setStatusKind('error');
+        signalFeedback({ kind: 'error', title: 'Skeniranje nije uspjelo', detail: 'Provjerite internet vezu i pokušajte ponovo.' });
         setStatusMessage(
           err instanceof Error
             ? `Nije moguće evidentirati događaj. Pokušajte ponovo. (${err.message})`
