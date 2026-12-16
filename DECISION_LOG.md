@@ -251,8 +251,8 @@ SUPERSEDED.
 
 ## DL-020 — Push notification to admins when something does not add up
 
-- **Date:** 2026-12-16 · **Status:** ACCEPTED in principle (Director: "Ako nešto nije logično
-  onda me sistem obavijesti s push porukom"); the list of checks awaits the Director's confirmation.
+- **Date:** 2026-12-16 · **Status:** ACCEPTED (Director: "Ako nešto nije logično
+  onda me sistem obavijesti s push porukom"; checks and 18:00 confirmed: "Da, potvrđujem").
 - **Decision:** Firebase Cloud Messaging web push (free) sent by the QR Worker; a Cloudflare
   Cron Trigger (free) runs the checks. No paid service. Push reaches a phone only where the
   app is installed to the home screen (iPhone: iOS 16.4 or later) and notifications are allowed.
