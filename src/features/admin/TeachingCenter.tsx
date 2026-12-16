@@ -11,6 +11,7 @@ import {
   validateEntry,
   type CalendarEntry,
   type CalendarEntryType,
+  type CalendarKind,
   type DayOffFor,
   type SchoolCalendar,
 } from '../../domain/schoolCalendar';
@@ -45,7 +46,7 @@ import type { EmployeeProfile, RecordingRegime } from '../../types';
 import { computeMonthAnomalies, daysOfMonth, type MonthData } from './monthAnomalies';
 import type { ControlState } from './useControlSources';
 
-type Section = 'control' | 'timetable' | 'calendar' | 'staff';
+type Section = 'control' | 'timetable' | 'calendar' | 'preschool' | 'staff';
 
 interface TeachingCenterProps {
   currentUser: EmployeeProfile;
@@ -74,6 +75,7 @@ export function TeachingCenter({ currentUser, employees, regimes, readOnly, cont
     { key: 'control', label: 'Kontrola nastave', Icon: GraduationCap },
     { key: 'timetable', label: 'Raspored časova', Icon: Table2 },
     { key: 'calendar', label: 'Školski kalendar', Icon: CalendarDays },
+    { key: 'preschool', label: 'Predškolski kalendar', Icon: CalendarDays },
     { key: 'staff', label: 'Spisak zaposlenih', Icon: Users },
   ];
   return (
@@ -104,7 +106,8 @@ export function TeachingCenter({ currentUser, employees, regimes, readOnly, cont
       {section === 'timetable' && (
         <TimetableSection currentUser={currentUser} employees={employees} readOnly={readOnly} control={control} />
       )}
-      {section === 'calendar' && <CalendarSection currentUser={currentUser} readOnly={readOnly} control={control} />}
+      {section === 'calendar' && <CalendarSection key="school" currentUser={currentUser} readOnly={readOnly} control={control} kind="school" />}
+      {section === 'preschool' && <CalendarSection key="preschool" currentUser={currentUser} readOnly={readOnly} control={control} kind="preschool" />}
       {section === 'staff' && <StaffSection currentUser={currentUser} employees={employees} readOnly={readOnly} control={control} />}
     </section>
   );
@@ -627,7 +630,11 @@ function WeekGrid({ data, name }: { data: TimetableData; name: string }) {
 
 const EMPTY_ENTRY: CalendarEntry = { id: '', from: '', to: '', type: 'NERADNI_DAN', label: '', offFor: 'SVI', noLessons: true };
 
-function CalendarSection({ currentUser, readOnly, control }: { currentUser: EmployeeProfile; readOnly: boolean; control: ControlState }) {
+function CalendarSection({ currentUser, readOnly, control, kind = 'school' }: { currentUser: EmployeeProfile; readOnly: boolean; control: ControlState; kind?: CalendarKind }) {
+  const pre = kind === 'preschool';
+  const savedCal = pre ? control.preschoolCalendar : control.calendar;
+  const isSaved = pre ? control.preschoolSaved : control.calendarSaved;
+  const calName = pre ? 'Kalendar predškolske grupe' : 'Školski kalendar';
   const [draft, setDraft] = useState<SchoolCalendar | null>(null);
   const [form, setForm] = useState<CalendarEntry>(EMPTY_ENTRY);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -636,8 +643,8 @@ function CalendarSection({ currentUser, readOnly, control }: { currentUser: Empl
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const cal = draft ?? control.calendar;
-  const dirty = draft !== null || !control.calendarSaved;
+  const cal = draft ?? savedCal;
+  const dirty = draft !== null || !isSaved;
   const update = (next: SchoolCalendar) => setDraft(next);
 
   const submitEntry = () => {
@@ -657,13 +664,13 @@ function CalendarSection({ currentUser, readOnly, control }: { currentUser: Empl
     setBusy(true);
     setError(null);
     try {
-      const withLegacy = control.calendarSaved
+      const withLegacy = isSaved || pre
         ? cal
         : { ...cal, entries: [...cal.entries, ...legacyDaysToEntries(control.legacyDays).filter((l) => !cal.entries.some((x) => x.from <= l.from && x.to >= l.from && x.offFor === 'SVI'))] };
-      await saveSchoolCalendar(withLegacy, currentUser.uid);
+      await saveSchoolCalendar(withLegacy, currentUser.uid, kind);
       await control.reload();
       setDraft(null);
-      setNotice('Školski kalendar sačuvan.');
+      setNotice(`${calName} sačuvan.`);
       signalFeedback({ kind: 'success', title: 'Kalendar sačuvan' });
     } catch {
       setError('Kalendar nije sačuvan. Pokušajte ponovo.');
@@ -676,8 +683,9 @@ function CalendarSection({ currentUser, readOnly, control }: { currentUser: Empl
     <div className="space-y-5">
       {error && <Alert text={error} />}
       {notice && <Notice text={notice} />}
-      {!control.calendarSaved && !draft && (
-        <Notice text="Prikazan je školski kalendar 2026/27 prepisan iz PDF-a. Provjerite ga i dodirnite „Sačuvaj kalendar“." />
+      {pre && <Notice text="Ovaj kalendar važi za odgajatelje predškolske grupe (grupa „Odgajatelji“ u Spisku zaposlenih). Svi ostali rade po školskom kalendaru." />}
+      {!isSaved && !draft && (
+        <Notice text={`Prikazan je ${pre ? 'kalendar predškolske grupe' : 'školski kalendar'} 2026/27 prepisan iz PDF-a. Provjerite ga i dodirnite „Sačuvaj kalendar“.`} />
       )}
 
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -686,11 +694,11 @@ function CalendarSection({ currentUser, readOnly, control }: { currentUser: Empl
           <input value={cal.schoolYear} disabled={readOnly} onChange={(e) => update({ ...cal, schoolYear: e.target.value.slice(0, 20) })} className={`${inputCls} mt-1 block w-28`} />
         </label>
         <label className="text-xs font-semibold text-[#000000]">
-          Prvi dan nastave
+          {pre ? 'Prvi radni dan s djecom' : 'Prvi dan nastave'}
           <input type="date" value={cal.teachingStart} disabled={readOnly} onChange={(e) => e.target.value && update({ ...cal, teachingStart: e.target.value })} className={`${inputCls} mt-1 block font-mono`} />
         </label>
         <label className="text-xs font-semibold text-[#000000]">
-          Zadnji dan nastave
+          {pre ? 'Zadnji dan prije ljetnog raspusta' : 'Zadnji dan nastave'}
           <input type="date" value={cal.teachingEnd} disabled={readOnly} onChange={(e) => e.target.value && update({ ...cal, teachingEnd: e.target.value })} className={`${inputCls} mt-1 block font-mono`} />
         </label>
         <span className="flex-1" />
@@ -698,7 +706,7 @@ function CalendarSection({ currentUser, readOnly, control }: { currentUser: Empl
           <>
             {!confirmNewYear ? (
               <button type="button" onClick={() => setConfirmNewYear(true)} className={secondaryBtn}>
-                Novi školski kalendar
+                {pre ? 'Novi kalendar predškolske grupe' : 'Novi školski kalendar'}
               </button>
             ) : (
               <span className="flex items-center gap-2 rounded-lg border border-[#FFCB29] bg-[#FFCB29]/20 p-2 text-xs">

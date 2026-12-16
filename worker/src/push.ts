@@ -5,7 +5,7 @@
  * The push carries counts only — no names on a lock screen.
  */
 import { anomalyPushSummary, detectDayAnomalies, fixedPublicHolidays, PUSH_ANOMALY_CODES } from '../../src/domain/anomalies';
-import { SCHOOL_CALENDAR_2026_27, type SchoolCalendar } from '../../src/domain/schoolCalendar';
+import { PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27, type SchoolCalendar } from '../../src/domain/schoolCalendar';
 import { dayControl, type StaffEntry } from '../../src/domain/teachingControl';
 import type { TeacherLink, TimetableVersion } from '../../src/domain/timetable';
 import type { DailyRecord, QrEventRecord } from '../../src/types';
@@ -108,7 +108,7 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
   if (!opts.force && Number(localTimeHHmm.slice(0, 2)) !== DAILY_CHECK_HOUR) return { ran: false, ...empty };
 
   const db = ctx.db;
-  const [employees, regimes, events, records, rejected, calendar, schoolCal, linksDoc, timetables] = await Promise.all([
+  const [employees, regimes, events, records, rejected, calendar, schoolCal, linksDoc, timetables, preschoolCal] = await Promise.all([
     db.queryEquals('employees', { active: true }, undefined, 500),
     db.queryEquals('recording_regimes', {}, undefined, 100),
     db.queryEquals('qr_events', { dateKey }, undefined, 2000),
@@ -118,6 +118,7 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
     db.get('settings/school_calendar'),
     db.get('settings/teacher_links'),
     db.queryEquals('timetables', {}, undefined, 100),
+    db.get('settings/preschool_calendar'),
   ]);
   const requiresQr = new Map(regimes.map((r) => [String(r.regimeId), r.requiresQrPresence !== false]));
   const stored = Array.isArray(calendar?.nonWorkingDays) ? (calendar?.nonWorkingDays as unknown[]) : [];
@@ -129,6 +130,7 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
   // S04 (DL-022): calendar per person (saved one, else 2026/27 from the PDF) and lessons per teacher.
   const sources = {
     calendar: (schoolCal as unknown as SchoolCalendar | null) ?? SCHOOL_CALENDAR_2026_27,
+    preschoolCalendar: (preschoolCal as unknown as SchoolCalendar | null) ?? PRESCHOOL_CALENDAR_2026_27,
     legacyNonWorking: nonWorkingDays,
     timetables: timetables as unknown as TimetableVersion[],
     links: (Array.isArray(linksDoc?.links) ? linksDoc.links : []) as TeacherLink[],

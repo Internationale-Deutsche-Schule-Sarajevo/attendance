@@ -41,6 +41,8 @@ export interface ControlSources {
   /** Timetable name → e-mail of the person who teaches those lessons. */
   links: TeacherLink[];
   staff?: StaffEntry[];
+  /** Pre-school group's calendar; applies to educators (group ODGAJATELJ). */
+  preschoolCalendar?: SchoolCalendar | null;
 }
 
 export const STAFF_EMAIL = /^[a-z0-9._%+-]+@idss\.ba$/;
@@ -88,7 +90,10 @@ export function dayControl(
     let s = statusCache.get(uid);
     if (!s) {
       const emp = byUid.get(uid);
-      s = dayStatus(src.calendar, dateKey, emp ? isTeacher(emp, src) : false, src.legacyNonWorking);
+      const educator = emp ? staffEntryFor(emp, src.staff)?.group === 'ODGAJATELJ' : false;
+      s = educator && src.preschoolCalendar
+        ? dayStatus(src.preschoolCalendar, dateKey, true, src.legacyNonWorking)
+        : dayStatus(src.calendar, dateKey, emp ? isTeacher(emp, src) : false, src.legacyNonWorking);
       statusCache.set(uid, s);
     }
     return s;

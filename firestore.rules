@@ -333,10 +333,9 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid;
     }
 
-    match /settings/school_calendar {
-      allow get: if isAdmin() || isManagement();
-      allow list, delete: if false;
-      allow create, update: if isAdmin()
+    // S04: school calendar and the pre-school group's calendar (same shape, DL-022/DL-023).
+    function isValidCalendarWrite() {
+      return isAdmin()
         && incoming().keys().hasOnly(['schoolYear', 'teachingStart', 'teachingEnd', 'entries', 'updatedAt', 'updatedBy'])
         && incoming().keys().hasAll(['schoolYear', 'teachingStart', 'teachingEnd', 'entries', 'updatedAt', 'updatedBy'])
         && incoming().schoolYear is string && incoming().schoolYear.size() <= 20
@@ -345,6 +344,18 @@ service cloud.firestore {
         && incoming().entries is list && incoming().entries.size() <= 400
         && incoming().updatedAt == request.time
         && incoming().updatedBy == request.auth.uid;
+    }
+
+    match /settings/school_calendar {
+      allow get: if isAdmin() || isManagement();
+      allow list, delete: if false;
+      allow create, update: if isValidCalendarWrite();
+    }
+
+    match /settings/preschool_calendar {
+      allow get: if isAdmin() || isManagement();
+      allow list, delete: if false;
+      allow create, update: if isValidCalendarWrite();
     }
 
     // S03 (DL-020): web-push device tokens; only active admins receive the daily check.

@@ -69,6 +69,9 @@ describe('settings/teacher_links and settings/school_calendar', () => {
     await assertFails(setDoc(doc(db('admin'), 'settings/school_calendar'), calendar('admin1', { teachingEnd: 'sutra' })));
     await assertFails(setDoc(doc(db('admin'), 'settings/school_calendar'), calendar('admin1', { extra: true })));
     await assertFails(deleteDoc(doc(db('admin'), 'settings/school_calendar')));
+    await assertSucceeds(setDoc(doc(db('admin'), 'settings/preschool_calendar'), calendar('admin1')));
+    await assertFails(setDoc(doc(db('employeeA'), 'settings/preschool_calendar'), calendar('x')));
+    await assertFails(setDoc(doc(db('admin'), 'settings/other_calendar'), calendar('admin1')));
   });
   it('admin and management read; employees do not', async () => {
     await seed('settings/teacher_links', { ...links('admin1'), updatedAt: SEEDED_AT });

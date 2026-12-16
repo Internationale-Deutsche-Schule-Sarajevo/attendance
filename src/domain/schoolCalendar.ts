@@ -75,6 +75,45 @@ export const SCHOOL_CALENDAR_2026_27: SchoolCalendar = {
   ],
 };
 
+/**
+ * IDSS-PRESCHOOL_School_Calendar_2026-2027.pdf, transcribed 2026-12-16 (Director: same principles
+ * as the school calendar). Applies to the pre-school group's educators only, so days off are "SVI".
+ * Holidays without children are working days (S04 answer 2); staff-training days are working days.
+ * Preschool is open in August; summer holidays 12.–31.07.
+ */
+export const PRESCHOOL_CALENDAR_2026_27: SchoolCalendar = {
+  schoolYear: '2026/27',
+  teachingStart: '2026-09-01',
+  teachingEnd: '2027-07-09',
+  entries: [
+    e('ps-training-1', '2026-09-25', '2026-09-25', 'NENASTAVNI_DAN', 'Stručno usavršavanje osoblja', 'NIKO'),
+    e('ps-parents-1', '2026-09-28', '2026-09-28', 'DOGADJAJ', 'Roditeljski sastanak', 'NIKO', false),
+    e('ps-laternenfest', '2026-11-11', '2026-11-11', 'DOGADJAJ', 'Laternenfest', 'NIKO', false),
+    e('ps-statehood', '2026-11-25', '2026-11-25', 'NERADNI_DAN', 'Dan državnosti BiH', 'SVI'),
+    e('ps-thanksgiving', '2026-11-26', '2026-11-26', 'DOGADJAJ', 'Thanksgiving Day', 'NIKO', false),
+    e('ps-winter-fest', '2026-12-11', '2026-12-11', 'DOGADJAJ', 'Zimska proslava', 'NIKO', false),
+    e('ps-winter', '2026-12-21', '2027-01-03', 'RASPUST', 'Zimski raspust — predškolska grupa', 'SVI'),
+    e('ps-christmas-catholic', '2026-12-25', '2026-12-25', 'NERADNI_DAN', 'Katolički Božić', 'SVI'),
+    e('ps-new-year', '2027-01-01', '2027-01-01', 'NERADNI_DAN', 'Nova godina', 'SVI'),
+    e('ps-carnival', '2027-02-08', '2027-02-08', 'DOGADJAJ', 'Karneval', 'NIKO', false),
+    e('ps-parents-2', '2027-02-22', '2027-02-22', 'DOGADJAJ', 'Roditeljski sastanak', 'NIKO', false),
+    e('ps-independence', '2027-03-01', '2027-03-01', 'NERADNI_DAN', 'Dan nezavisnosti BiH', 'SVI'),
+    e('ps-eid-fitr', '2027-03-09', '2027-03-09', 'NERADNI_DAN', 'Ramazanski bajram', 'SVI'),
+    e('ps-project-week', '2027-03-22', '2027-03-26', 'PROJEKTNA_SEDMICA', 'Projektna sedmica (26.03. Dan otvorenih vrata)', 'NIKO'),
+    e('ps-easter-catholic', '2027-03-28', '2027-03-28', 'NERADNI_DAN', 'Katolički Uskrs', 'SVI'),
+    e('ps-spring', '2027-03-29', '2027-04-02', 'NENASTAVNI_DAN', 'Proljetni raspust', 'NIKO'),
+    e('ps-training-2', '2027-04-16', '2027-04-16', 'NENASTAVNI_DAN', 'Stručno usavršavanje osoblja', 'NIKO'),
+    e('ps-labour-day', '2027-05-01', '2027-05-03', 'NERADNI_DAN', 'Praznik rada; Pravoslavni Uskrs (02.05.)', 'SVI'),
+    e('ps-reading-day', '2027-05-14', '2027-05-14', 'DOGADJAJ', 'Dan čitanja', 'NIKO', false),
+    e('ps-eid-adha', '2027-05-16', '2027-05-17', 'NERADNI_DAN', 'Kurban-bajram', 'SVI'),
+    e('ps-sports-day', '2027-06-04', '2027-06-04', 'DOGADJAJ', 'Sportski dan', 'NIKO', false),
+    e('ps-summerfest', '2027-06-11', '2027-06-11', 'DOGADJAJ', 'Summerfest', 'NIKO', false),
+    e('ps-summer', '2027-07-12', '2027-07-31', 'RASPUST', 'Ljetni raspust — predškolska grupa', 'NIKO'),
+  ],
+};
+
+export type CalendarKind = 'school' | 'preschool';
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Checks one entry; returns a Bosnian message or null. */

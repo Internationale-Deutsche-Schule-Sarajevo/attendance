@@ -1,7 +1,7 @@
 /** S04 (DL-022): timetable page reader, name links, calendar per person, lesson-start control. */
 import { describe, expect, it } from 'vitest';
 import { detectDayAnomalies } from '../../src/domain/anomalies';
-import { dayStatus, SCHOOL_CALENDAR_2026_27 } from '../../src/domain/schoolCalendar';
+import { dayStatus, PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27 } from '../../src/domain/schoolCalendar';
 import { dayControl, parseStaffList, teachingMonthSummary } from '../../src/domain/teachingControl';
 import { diffTimetables, lessonsOn, matchTeachers, parseTimetablePage, versionFor, type TimetableVersion } from '../../src/domain/timetable';
 
@@ -187,5 +187,35 @@ describe('staff directory groups (Director 2026-12-16)', () => {
     expect(c.dayStatusFor?.('p1').dayOff).toBe(true);
     expect(c.dayStatusFor?.('s1').dayOff).toBe(false);
     expect(c.lessonsBy?.size).toBe(0);
+  });
+});
+
+describe('pre-school calendar (Director 2026-12-16)', () => {
+  const employees = [
+    { uid: 'p1', fullName: 'x', email: 'odg@idss.ba' },
+    { uid: 't1', fullName: 'y', email: 'nast@idss.ba' },
+    { uid: 's1', fullName: 'z', email: 'prat@idss.ba' },
+  ];
+  const src = {
+    calendar: SCHOOL_CALENDAR_2026_27,
+    preschoolCalendar: PRESCHOOL_CALENDAR_2026_27,
+    timetables: [],
+    links: [],
+    staff: [
+      { fullName: 'Odg Primjer', email: 'odg@idss.ba', group: 'ODGAJATELJ' as const },
+      { fullName: 'Nast Primjer', email: 'nast@idss.ba', group: 'NASTAVNIK' as const },
+      { fullName: 'Prat Primjer', email: 'prat@idss.ba', group: 'PRATECE' as const },
+    ],
+  };
+  const off = (date: string, uid: string) => dayControl(date, employees, src).dayStatusFor?.(uid).dayOff;
+  it('educators follow the pre-school calendar, others the school calendar', () => {
+    // 04.01.2027: pre-school back; school teachers still off; other staff still off (inclusive)
+    expect(off('2027-01-04', 'p1')).toBe(false);
+    expect(off('2027-01-04', 't1')).toBe(true);
+    expect(off('2027-01-04', 's1')).toBe(true);
+    // 25.09.2026 staff training: working day for educators
+    expect(off('2026-09-25', 'p1')).toBe(false);
+    // 23.12.2026 winter holidays for everybody
+    expect(off('2026-12-23', 'p1')).toBe(true);
   });
 });

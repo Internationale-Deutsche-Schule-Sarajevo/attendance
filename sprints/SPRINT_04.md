@@ -127,3 +127,12 @@ rules 320/320 · worker 26/26 · build 0 · guard clean.
 
 Open: deploy (rules, Worker, hosting) with the Director's go; live setup (paste the staff list,
 load the timetable, link the replacement, save the calendar); live lateness test; tag.
+
+### Addition: pre-school calendar (Director, 2026-12-16)
+"IDSS predškolska grupa prati nešto drugačiji kalendar … zapisati u admin bazu po istim
+principima kao i školski kalendar." Transcribed from IDSS-PRESCHOOL_School_Calendar_2026-2027.pdf
+into `PRESCHOOL_CALENDAR_2026_27`; stored in `settings/preschool_calendar`, own tab
+"Predškolski kalendar" with the same editor. Applies to educators (directory group ODGAJATELJ).
+Winter holidays 21.12.2026–03.01.2027; summer holidays 12.–31.07.2027 (open in August); staff
+training days (25.09., 16.04.) and spring holidays are working days (answer 2). Unit 44/44,
+rules 320/320 (with pre-school calendar checks), worker 26/26, build 0, guard clean.

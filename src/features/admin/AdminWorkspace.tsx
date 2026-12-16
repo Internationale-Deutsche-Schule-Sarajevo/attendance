@@ -104,7 +104,7 @@ export function AdminWorkspace({
   );
   // S04 (DL-022): calendar, timetable versions and teacher links, shared by the tabs.
   const control = useControlSources();
-  const [teachingSection, setTeachingSection] = useState<'control' | 'timetable' | 'calendar' | 'staff'>('control');
+  const [teachingSection, setTeachingSection] = useState<'control' | 'timetable' | 'calendar' | 'preschool' | 'staff'>('control');
   const [selectedDate, setSelectedDate] = useState<string>(getTodaySarajevoDateKey());
   const [editingTarget, setEditingTarget] = useState<{
     employee: EmployeeProfile;

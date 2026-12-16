@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../src/infrastructure/firestoreRepo', () => ({}));
 vi.mock('../../src/lib/feedback', () => ({ signalFeedback: () => undefined }));
 
-import { SCHOOL_CALENDAR_2026_27 } from '../../src/domain/schoolCalendar';
+import { PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27 } from '../../src/domain/schoolCalendar';
 import type { ControlState } from '../../src/features/admin/useControlSources';
 import { TeachingCenter } from '../../src/features/admin/TeachingCenter';
 
@@ -15,6 +15,8 @@ const staff = [
 const control: ControlState = {
   calendar: SCHOOL_CALENDAR_2026_27,
   calendarSaved: false,
+  preschoolCalendar: PRESCHOOL_CALENDAR_2026_27,
+  preschoolSaved: false,
   legacyDays: [],
   timetables: [
     {
@@ -36,13 +38,14 @@ const control: ControlState = {
 const admin = { uid: 'a', email: 'admin@idss.ba', fullName: 'Admin', role: 'admin' } as never;
 
 describe('TeachingCenter renders every tab (admin screen smoke test)', () => {
-  for (const section of ['control', 'timetable', 'calendar', 'staff'] as const) {
+  for (const section of ['control', 'timetable', 'calendar', 'preschool', 'staff'] as const) {
     it(section, () => {
       const html = renderToString(
         <TeachingCenter currentUser={admin} employees={[]} regimes={[]} readOnly={false} control={control} initialSection={section} />,
       );
       expect(html.length).toBeGreaterThan(500);
       if (section === 'staff') expect(html).toContain('Prateće osoblje');
+      if (section === 'preschool') expect(html).toContain('predškolske grupe');
       if (section === 'timetable') expect(html).toContain('Povezivanje nastavnika');
     });
   }

@@ -22,7 +22,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase/client';
-import type { SchoolCalendar } from '../domain/schoolCalendar';
+import type { CalendarKind, SchoolCalendar } from '../domain/schoolCalendar';
 import type { StaffEntry } from '../domain/teachingControl';
 import type { TeacherLink, TimetableData, TimetableVersion } from '../domain/timetable';
 import type {
@@ -783,20 +783,22 @@ export async function saveTeacherLinks(settings: TeacherSettings, adminUid: stri
 }
 
 /** The saved calendar, or null when none was saved yet. */
-export async function fetchSchoolCalendar(): Promise<SchoolCalendar | null> {
+const CALENDAR_DOC: Record<CalendarKind, string> = { school: 'school_calendar', preschool: 'preschool_calendar' };
+
+export async function fetchSchoolCalendar(kind: CalendarKind = 'school'): Promise<SchoolCalendar | null> {
   try {
-    const snap = await getDoc(doc(db, 'settings', 'school_calendar'));
+    const snap = await getDoc(doc(db, 'settings', CALENDAR_DOC[kind]));
     if (!snap.exists()) return null;
     const d = snap.data();
     return { schoolYear: d.schoolYear, teachingStart: d.teachingStart, teachingEnd: d.teachingEnd, entries: d.entries ?? [] };
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, 'settings/school_calendar');
+    handleFirestoreError(error, OperationType.GET, `settings/${CALENDAR_DOC[kind]}`);
   }
 }
 
-export async function saveSchoolCalendar(cal: SchoolCalendar, adminUid: string): Promise<void> {
+export async function saveSchoolCalendar(cal: SchoolCalendar, adminUid: string, kind: CalendarKind = 'school'): Promise<void> {
   try {
-    await setDoc(doc(db, 'settings', 'school_calendar'), {
+    await setDoc(doc(db, 'settings', CALENDAR_DOC[kind]), {
       schoolYear: cal.schoolYear,
       teachingStart: cal.teachingStart,
       teachingEnd: cal.teachingEnd,
@@ -805,6 +807,6 @@ export async function saveSchoolCalendar(cal: SchoolCalendar, adminUid: string):
       updatedBy: adminUid,
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'settings/school_calendar');
+    handleFirestoreError(error, OperationType.WRITE, `settings/${CALENDAR_DOC[kind]}`);
   }
 }
