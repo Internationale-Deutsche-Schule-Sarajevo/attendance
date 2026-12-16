@@ -20,7 +20,7 @@ import {
   SIGNATURE_STATUS_LABELS,
   VERIFICATION_LABELS,
 } from '../../domain/bosnianDictionary';
-import { exportToCsv, exportToPdf, exportToXlsx } from '../../domain/exportUtils';
+import { exportRegulatoryDailyXlsx, exportToCsv, exportToPdf, exportToXlsx } from '../../domain/exportUtils';
 import type {
   AuditCorrection,
   DailyRecord,
@@ -318,6 +318,7 @@ export function PrintableReportCenter({
     selectedMonth,
   ]);
 
+  const [exportError, setExportError] = useState<string | null>(null);
   const fileSlug = `IDSS_${reportType.toLowerCase()}_${selectedDate}`;
 
   return (
@@ -344,9 +345,12 @@ export function PrintableReportCenter({
             </button>
             <button
               type="button"
-              onClick={() =>
-                exportToPdf(fileSlug, reportData.title, reportData.subtitle, reportData.headers, reportData.rows)
-              }
+              onClick={() => {
+                setExportError(null);
+                exportToPdf(fileSlug, reportData.title, reportData.subtitle, reportData.headers, reportData.rows).catch(() =>
+                  setExportError('PDF nije moguće napraviti. Provjerite internet vezu i pokušajte ponovo.'),
+                );
+              }}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#000000] hover:bg-slate-50 whitespace-nowrap shrink-0 min-h-[44px]"
             >
               <FileText className="h-4 w-4 text-[#E8262C]" />
@@ -355,7 +359,11 @@ export function PrintableReportCenter({
             <button
               type="button"
               onClick={() =>
-                exportToXlsx(fileSlug, 'IDSS_Izvjestaj', reportData.headers, reportData.rows)
+                exportToXlsx(fileSlug, 'IDSS_Izvjestaj', reportData.headers, reportData.rows, [
+                  reportData.title,
+                  reportData.subtitle,
+                  '',
+                ])
               }
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#000000] hover:bg-slate-50 whitespace-nowrap shrink-0 min-h-[44px]"
             >
@@ -370,8 +378,33 @@ export function PrintableReportCenter({
               <Download className="h-4 w-4 text-[#035EA1]" />
               CSV
             </button>
+            <button
+              type="button"
+              title="Svi dnevni zapisi perioda u 30 kolona lista 03_DNEVNA_EVIDENCIJA regulatorne sveske"
+              onClick={() => {
+                const monthly = reportType.endsWith('MONTHLY') || reportType === 'MONTHLY_DELIVERY';
+                const individual = reportType.startsWith('INDIVIDUAL');
+                const records = dailyRecords.filter(
+                  (r) =>
+                    (monthly ? r.dateKey.startsWith(selectedMonth) : r.dateKey === selectedDate) &&
+                    (!individual || r.employeeId === selectedEmployee.uid),
+                );
+                const period = monthly ? selectedMonth : selectedDate;
+                exportRegulatoryDailyXlsx(`IDSS_03_DNEVNA_EVIDENCIJA_${period}`, records, period);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#035EA1] bg-white px-3.5 py-2 text-xs font-semibold text-[#035EA1] hover:bg-[#035EA1]/5 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              Regulatorni XLSX (30 kolona)
+            </button>
           </div>
         </div>
+
+        {exportError && (
+          <p role="alert" className="rounded-lg border border-[#E8262C]/40 bg-[#E8262C]/5 p-3 text-xs text-[#E8262C]">
+            {exportError}
+          </p>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-3 border-t border-slate-200">
           <div className="sm:col-span-2">

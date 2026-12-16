@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import * as XLSX from 'xlsx';
 import { INSTITUTION_NAME, REGULATORY_REFERENCE } from './bosnianDictionary';
+import { regulatoryDailySheet } from './regulatoryExport';
+import { buildXlsx, type XlsxCell, type XlsxSheet } from './xlsxWriter';
+import type { DailyRecord } from '../types';
 
 /**
  * Commander E-4 Formula-Injection Guard:
@@ -31,15 +33,30 @@ export function exportToCsv(filename: string, headers: string[], rows: Array<Arr
     row.map((cell) => escapeCsv(sanitizeSpreadsheetCell(cell))).join(';'),
   );
   const csvContent = `\uFEFF${safeHeaders.join(';')}\r\n${safeRows.join('\r\n')}`;
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  downloadBlob(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), filename.endsWith('.csv') ? filename : `${filename}.csv`);
+}
+
+function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = filename.endsWith('.csv') ? filename : `${filename}.csv`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function downloadXlsx(filename: string, sheets: XlsxSheet[]): void {
+  const safe = sheets.map((sh) => ({
+    ...sh,
+    headers: sh.headers.map((h) => String(sanitizeSpreadsheetCell(h))),
+    rows: sh.rows.map((row) => row.map((cell): XlsxCell => (typeof cell === 'string' ? sanitizeSpreadsheetCell(cell) : cell))),
+  }));
+  const bytes = buildXlsx(safe);
+  downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: XLSX_MIME }), filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`);
 }
 
 export function exportToXlsx(
@@ -47,86 +64,132 @@ export function exportToXlsx(
   sheetName: string,
   headers: string[],
   rows: Array<Array<string | number | boolean | null | undefined>>,
+  preamble?: string[],
 ): void {
-  const safeData = [
-    headers.map((h) => sanitizeSpreadsheetCell(h)),
-    ...rows.map((row) => row.map((cell) => sanitizeSpreadsheetCell(cell))),
-  ];
-  const worksheet = XLSX.utils.aoa_to_sheet(safeData);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName.slice(0, 31));
-  XLSX.writeFile(workbook, filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`);
+  downloadXlsx(filename, [
+    {
+      name: sheetName,
+      preamble,
+      headers,
+      rows: rows.map((row) => row.map((cell) => (typeof cell === 'boolean' ? (cell ? 'DA' : 'NE') : cell))),
+    },
+  ]);
 }
 
-function normalizeBosnianForStandardPdfFont(text: string): string {
-  // jsPDF built-in Helvetica lacks some Latin Extended-A glyphs (č, ć, đ, š, ž) unless a custom TTF is embedded.
-  // Until a custom UTF-8 TTF font is bundled in Phase B, preserve clean readable ASCII-mapped Bosnian fallback only inside jsPDF raw draw,
-  // while A4 browser print-to-PDF preserves full UTF-8 diacritics natively.
-  return text
-    .replace(/č/g, 'c')
-    .replace(/Č/g, 'C')
-    .replace(/ć/g, 'c')
-    .replace(/Ć/g, 'C')
-    .replace(/đ/g, 'dj')
-    .replace(/Đ/g, 'Dj')
-    .replace(/š/g, 's')
-    .replace(/Š/g, 'S')
-    .replace(/ž/g, 'z')
-    .replace(/Ž/g, 'Z');
+/** 1:1 with sheet 03_DNEVNA_EVIDENCIJA of the regulatory workbook (30 columns). */
+export function exportRegulatoryDailyXlsx(filename: string, records: DailyRecord[], periodLabel: string): void {
+  downloadXlsx(filename, [regulatoryDailySheet(records, periodLabel)]);
 }
 
-export function exportToPdf(
+const PAGE_TOTAL = '{ukupno_stranica}';
+
+/** DM Sans (SIL OFL 1.1, public/fonts/OFL.txt) embedded so č ć đ š ž print correctly (S03). */
+let pdfFontCache: Promise<{ regular: string; bold: string }> | null = null;
+
+function toBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+function loadPdfFonts(): Promise<{ regular: string; bold: string }> {
+  if (!pdfFontCache) {
+    const get = (path: string) =>
+      fetch(path).then((r) => {
+        if (!r.ok) throw new Error('Font za PDF nije dostupan.');
+        return r.arrayBuffer();
+      });
+    pdfFontCache = Promise.all([get('/fonts/DMSans-Regular.ttf'), get('/fonts/DMSans-Bold.ttf')])
+      .then(([regular, bold]) => ({ regular: toBase64(regular), bold: toBase64(bold) }))
+      .catch((err) => {
+        pdfFontCache = null;
+        throw err;
+      });
+  }
+  return pdfFontCache;
+}
+
+export async function exportToPdf(
   filename: string,
   title: string,
   subtitle: string,
   headers: string[],
   rows: Array<Array<string | number | boolean | null | undefined>>,
-): void {
+): Promise<void> {
+  const fonts = await loadPdfFonts();
   const doc = new jsPDF({
-    orientation: headers.length > 6 ? 'landscape' : 'portrait',
+    orientation: 'landscape',
     unit: 'mm',
     format: 'a4',
   });
+  doc.addFileToVFS('DMSans-Regular.ttf', fonts.regular);
+  doc.addFont('DMSans-Regular.ttf', 'DMSans', 'normal');
+  doc.addFileToVFS('DMSans-Bold.ttf', fonts.bold);
+  doc.addFont('DMSans-Bold.ttf', 'DMSans', 'bold');
+  doc.setFont('DMSans', 'normal');
 
-  doc.setFontSize(11);
+  doc.setFontSize(8);
   doc.setTextColor(3, 94, 161);
-  doc.text(normalizeBosnianForStandardPdfFont(INSTITUTION_NAME), 14, 14);
+  doc.text(INSTITUTION_NAME, 10, 10);
 
-  doc.setFontSize(14);
+  doc.setFont('DMSans', 'bold');
+  doc.setFontSize(12);
   doc.setTextColor(0, 0, 0);
-  doc.text(normalizeBosnianForStandardPdfFont(title), 14, 21);
+  doc.text(title, 10, 16);
+  doc.setFont('DMSans', 'normal');
 
-  doc.setFontSize(9);
-  doc.setTextColor(80, 80, 80);
-  doc.text(normalizeBosnianForStandardPdfFont(subtitle), 14, 27);
-  doc.text(normalizeBosnianForStandardPdfFont(`Pravni osnov: ${REGULATORY_REFERENCE}`), 14, 32);
+  doc.setFontSize(7);
+  doc.setTextColor(60, 60, 60);
+  doc.text(subtitle, 10, 20.5);
+  doc.text(`Pravni osnov: ${REGULATORY_REFERENCE}`, 10, 24);
 
   autoTable(doc, {
-    startY: 36,
-    head: [headers.map((h) => normalizeBosnianForStandardPdfFont(String(h)))],
+    startY: 27,
+    head: [headers.map((h) => String(h))],
     body: rows.map((row) =>
-      row.map((cell) => normalizeBosnianForStandardPdfFont(String(sanitizeSpreadsheetCell(cell)))),
+      row.map((cell) => String(sanitizeSpreadsheetCell(cell))),
     ),
+    margin: { left: 10, right: 10, top: 12, bottom: 12 },
     styles: {
-      fontSize: 8,
-      cellPadding: 2,
+      font: 'DMSans',
+      fontSize: 7,
+      cellPadding: { top: 0.9, bottom: 0.9, left: 1.5, right: 1.5 },
+      lineColor: [184, 192, 204],
+      lineWidth: 0.15,
+      textColor: [0, 0, 0],
+      valign: 'top',
+    },
+    alternateRowStyles: { fillColor: [245, 247, 250] },
+    didDrawPage: () => {
+      doc.setFont('DMSans', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(0, 0, 0);
+      const page = doc.getNumberOfPages();
+      const w = doc.internal.pageSize.getWidth();
+      const h = doc.internal.pageSize.getHeight();
+      doc.text(`Stranica ${page} od ${PAGE_TOTAL}`, w - 10, h - 6, { align: 'right' });
+      doc.text(INSTITUTION_NAME, 10, h - 6);
     },
     headStyles: {
+      font: 'DMSans',
+      fontStyle: 'bold',
       fillColor: [3, 94, 161],
       textColor: [255, 255, 255],
     },
   });
 
   const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 180;
-  doc.setFontSize(8);
-  doc.setTextColor(90, 90, 90);
+  doc.setFontSize(7);
+  doc.setTextColor(60, 60, 60);
   doc.text(
-    normalizeBosnianForStandardPdfFont(
-      `Generisano iz IDSS Attendance sistema: ${new Date().toLocaleString('bs-BA')} | Za punu dijakriticku A4 stampu koristite opciju "Stampaj odmah".`,
-    ),
-    14,
-    Math.min(finalY + 10, 285),
+    `Generisano iz sistema IDSS Attendance: ${new Date().toLocaleString('bs-BA')}`,
+    10,
+    Math.min(finalY + 6, doc.internal.pageSize.getHeight() - 10),
   );
 
+  doc.putTotalPages(PAGE_TOTAL);
   doc.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 }

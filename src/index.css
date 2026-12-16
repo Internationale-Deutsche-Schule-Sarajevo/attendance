@@ -61,12 +61,44 @@
   /* S03: reports print on A4 landscape with every column visible (Director's PDF, 2026-12-16). */
   @page {
     size: A4 landscape;
-    margin: 10mm;
+    margin: 8mm 9mm 10mm;
     @bottom-right {
       content: 'Stranica ' counter(page) ' od ' counter(pages);
-      font-size: 8pt;
+      font-size: 7pt;
       color: #000000;
     }
+  }
+  /* Compact, professional report typography (Director, 2026-12-16). */
+  .print-page {
+    font-size: 7.5pt !important;
+    line-height: 1.25 !important;
+  }
+  .print-page header {
+    padding-bottom: 4pt !important;
+    gap: 8pt !important;
+  }
+  .print-page header img {
+    height: 22pt !important;
+  }
+  .print-page h1 {
+    font-size: 12pt !important;
+    margin-top: 1pt !important;
+  }
+  .print-page header p,
+  .print-page .print-body > p {
+    font-size: 7pt !important;
+    margin-top: 2pt !important;
+  }
+  .print-page footer {
+    margin-top: 10pt !important;
+    padding-top: 6pt !important;
+    font-size: 7pt !important;
+  }
+  .print-page footer p {
+    font-size: 7pt !important;
+  }
+  .print-page footer .mt-8 {
+    margin-top: 16pt !important;
   }
   html,
   body,
@@ -114,15 +146,31 @@
   .print-table-wrap {
     overflow: visible !important;
   }
+  .print-table-wrap {
+    margin-top: 6pt !important;
+  }
   .print-table-wrap table {
     width: 100% !important;
     table-layout: auto;
-    font-size: 8pt !important;
+    font-size: 7pt !important;
+    line-height: 1.2 !important;
+    border-collapse: collapse !important;
   }
   .print-table-wrap th,
   .print-table-wrap td {
-    padding: 2pt 3pt !important;
+    padding: 1.5pt 3pt !important;
+    border: 0.5pt solid #b8c0cc !important;
     overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+  .print-table-wrap th {
+    background: #e6eef7 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    border-bottom: 0.75pt solid #035ea1 !important;
+  }
+  .print-table-wrap tbody tr:nth-child(even) td {
+    background: #f5f7fa !important;
   }
   .print-table-wrap thead {
     display: table-header-group;
