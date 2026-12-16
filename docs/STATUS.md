@@ -2,14 +2,14 @@
 
 **Updated:** 2026-12-16
 **Commander:** v1.11.0
-**Current sprint:** Sprint 01 DONE (2026-12-16). `sprints/SPRINT_02.md` PROPOSED (Cloudflare Workers Free, DL-018).
+**Current sprint:** Sprint 02 IN PROGRESS — QR Worker live; rules lockdown written, not deployed; live test pending.
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
 **Firebase:** `attendance-a35ad`. `(default)` database EXISTS (Standard, europe-west2, delete protection on; DL-015). Rules and indexes deployed.
 Auth: Email/Password + Email link on,
 Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; Firebase's own `bs` template text (DL-014).
-**Production:** Firestore rules + indexes only; no hosting deploy.
+**Production:** Firestore rules + indexes; QR Worker on Cloudflare (); no hosting deploy.
 
 ## Sprint 00 items
 | # | Item | State |

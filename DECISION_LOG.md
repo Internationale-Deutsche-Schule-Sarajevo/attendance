@@ -229,3 +229,10 @@ SUPERSEDED.
   stay on Spark. Supabase stays the last-resort fallback.
 - **Secrets:** service-account key and `QR_HMAC_SECRET` only as Cloudflare secrets; never in
   git, logs or the client bundle.
+- **Result 2026-12-16:** Cloudflare account of the school Gmail account idsssarajevo (Free plan),
+  `wrangler login` by the Director. Worker `idss-attendance-qr` deployed at
+  `https://idss-attendance-qr.idss-attendance.workers.dev` (startup 79 ms, 132 KiB gzip).
+  Service account `qr-worker@attendance-a35ad` with `roles/datastore.user` only (read back);
+  its key and a fresh `QR_HMAC_SECRET` were piped straight into `wrangler secret put` — never
+  printed or stored. IAM API enabled for this (free). Live checks: health OK; no token / garbage
+  token → 401; CORS echoes only allow-listed origins.

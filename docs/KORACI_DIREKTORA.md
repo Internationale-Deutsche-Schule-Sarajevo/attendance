@@ -26,3 +26,22 @@ Ja pokrećem prijavu; otvara se prozor preglednika s Cloudflareom.
 2. Kliknite **Allow** (dozvola alatu „Wrangler“ da objavljuje server za ovaj projekat).
 
 Uspjeh: stranica javlja da je prijava uspjela; prozor možete zatvoriti.
+
+Korak 1 i 2 završeni 16.12.2026 ✔ (račun školskog Gmaila idsssarajevo; server objavljen).
+
+## Korak 3 — Prvi test QR servera uživo (na ovom računaru, oko 3 minute)
+
+Telefon ne može otvoriti `localhost`; skeniranje telefonom radimo nakon objave aplikacije
+(Sprint 05). Ovdje testiramo isti server, kopiranjem koda umjesto kamere.
+
+1. U pregledniku otvorite http://localhost:3000 i pritisnite **Ctrl+F5**.
+2. **Administracija i štampa** → **Kiosk QR ekran**. Kliknite
+   **Kopiraj QR token (testiranje bez kamere)**.
+3. U roku od 40 sekundi: gore kliknite **Moja evidencija** → **Skeniraj QR kod (Dolazak)**.
+4. Kliknite **Unos potpisanog kiosk QR tokena (testiranje bez kamere)**, kliknite u polje,
+   **Ctrl+V**, zatim **Potvrdi potpisani QR token na serveru**.
+
+Uspjeh: zelena poruka o dolasku sa serverskim vremenom.
+5. Ponovite korake 3–4 **s istim kopiranim kodom** → očekivano: poruka da je kod već iskorišten.
+
+Javite rezultat (ili pošaljite snimak ekrana).
