@@ -60,3 +60,21 @@ Korak 3 završen 16.12.2026 ✔ (dolazak 01:13, izlazak 01:14 — zapisao server
    Očekivano: crvena poruka da je QR kod istekao.
 
 Javite: „zeleno, iskorišten, istekao“ — ili pošaljite snimak ekrana.
+
+---
+
+# Sprint 03
+
+## Korak 5 — Test na telefonu (oko 10 minuta, nakon probne objave)
+
+1. Na telefonu otvorite **https://attendance-a35ad.web.app** i prijavite se kao direktor@idss.ba
+   (Magic link).
+2. **Dodajte aplikaciju na početni ekran**:
+   - iPhone (Safari): „Dijeli“ → „Dodaj na početni ekran“; zatim otvorite aplikaciju s početnog ekrana.
+   - Android (Chrome): meni ⋮ → „Instaliraj aplikaciju“ / „Dodaj na početni ekran“.
+3. **Kamera:** Moja evidencija → Skeniraj QR kod → „Uključi kameru“ → „Dozvoli“.
+   Na računaru otvorite Kiosk QR ekran i skenirajte kod telefonom.
+   Očekivano: zelena poruka s vremenom.
+4. **Obavijesti:** Administracija → Zahtijeva pažnju → „Uključi obavijesti“ → „Dozvoli“ →
+   „Pošalji probnu obavijest“. Očekivano: obavijest na telefonu za nekoliko sekundi.
+5. Javite rezultat (ili snimak ekrana).
