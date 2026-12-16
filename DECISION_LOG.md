@@ -235,7 +235,9 @@ SUPERSEDED.
   Service account `qr-worker@attendance-a35ad` with `roles/datastore.user` only (read back);
   its key and a fresh `QR_HMAC_SECRET` were piped straight into `wrangler secret put` — never
   printed or stored. IAM API enabled for this (free). Live checks: health OK; no token / garbage
-  token → 401; CORS echoes only allow-listed origins.
+  token → 401; CORS echoes only allow-listed origins. First live scans by the Director: DOLAZAK
+  and IZLAZAK written by the server (00:13 and 00:14 UTC). Rules lockdown deployed
+  2026-12-16T00:20:32Z, read back identical to firestore.rules.
 
 ## DL-019 — Verification by exception, month closed in one step
 

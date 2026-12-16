@@ -45,3 +45,18 @@ Uspjeh: zelena poruka o dolasku sa serverskim vremenom.
 5. Ponovite korake 3–4 **s istim kopiranim kodom** → očekivano: poruka da je kod već iskorišten.
 
 Javite rezultat (ili pošaljite snimak ekrana).
+
+Korak 3 završen 16.12.2026 ✔ (dolazak 01:13, izlazak 01:14 — zapisao server).
+
+## Korak 4 — Završna provjera nakon novih pravila (oko 3 minute)
+
+1. http://localhost:3000, **Ctrl+F5**. **Administracija i štampa** → **Kiosk QR ekran** →
+   **Kopiraj QR token (testiranje bez kamere)**.
+2. **Moja evidencija** → **Skeniraj QR kod** → **Unos potpisanog kiosk QR tokena** → Ctrl+V →
+   **Potvrdi potpisani QR token na serveru**. Očekivano: zelena poruka (Povratak).
+3. Zatvorite prozor, ponovo otvorite skener i zalijepite **isti** kod (Ctrl+V) → Potvrdi.
+   Očekivano: crvena poruka da je kod već iskorišten.
+4. Sačekajte **jednu minutu**, ponovo zalijepite isti kod → Potvrdi.
+   Očekivano: crvena poruka da je QR kod istekao.
+
+Javite: „zeleno, iskorišten, istekao“ — ili pošaljite snimak ekrana.
