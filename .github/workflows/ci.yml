@@ -23,6 +23,9 @@ jobs:
       - name: Firestore rules lint
         run: npm run lint:rules
 
+      - name: Unit tests
+        run: npm run test:unit
+
       - name: Build
         # Placeholder web config: the build only embeds these values; it never connects.
         env:

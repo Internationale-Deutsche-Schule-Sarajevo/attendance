@@ -1,6 +1,6 @@
 # SPRINT 03 — Less admin work, camera on every device, correct reports (zero cost)
 
-**Status:** PROPOSED 2026-12-16 — awaits the Director's approval
+**Status:** APPROVED 2026-12-16 ("Odobravam S03") — in progress
 **Roadmap:** `docs/PHASE_B_ROADMAP.md` · **Decisions:** DL-019, DL-020, DL-021 (this sprint)
 
 ## Goal

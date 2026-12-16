@@ -1,11 +1,20 @@
 import jsQR from 'jsqr';
 import { Camera, CheckCircle2, ClipboardPaste, RefreshCw, ShieldAlert, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { IdssAccentStripe } from '../../components/IdssBrandBar';
 import { deriveNextQrEventType } from '../../domain/attendanceLogic';
 import { QR_EVENT_LABELS, QR_SUCCESS_MESSAGES } from '../../domain/bosnianDictionary';
 import { auth } from '../../lib/firebase/client';
 import { qrApiUrl } from '../../lib/qrApi';
+import {
+  CAMERA_PROBLEM_TITLES,
+  cameraHelpSteps,
+  classifyCameraError,
+  detectDevice,
+  initialCameraStep,
+  type CameraProblem,
+  type PermissionState3,
+} from '../../lib/cameraReadiness';
 import type {
   EmployeeProfile,
   QrEventRecord,
@@ -36,7 +45,8 @@ export function QrScannerModal({
   const processingRef = useRef(false);
   const rafRef = useRef<number>(0);
 
-  const [cameraState, setCameraState] = useState<'loading' | 'active' | 'denied' | 'unavailable'>('loading');
+  const [cameraState, setCameraState] = useState<'loading' | 'active' | CameraProblem>('loading');
+  const device = useMemo(() => detectDevice(navigator.userAgent, navigator.maxTouchPoints ?? 0), []);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<'info' | 'success' | 'error'>('info');
   const [submitting, setSubmitting] = useState(false);
@@ -131,8 +141,12 @@ export function QrScannerModal({
   }, [handleQrPayload]);
 
   const startCamera = useCallback(async () => {
+    if (!window.isSecureContext) {
+      setCameraState('INSECURE_PAGE');
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraState('unavailable');
+      setCameraState('UNSUPPORTED');
       return;
     }
 
@@ -190,11 +204,7 @@ export function QrScannerModal({
       rafRef.current = window.requestAnimationFrame(scanFrame);
     } catch (err) {
       const errName = err instanceof DOMException ? err.name : '';
-      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
-        setCameraState('denied');
-      } else {
-        setCameraState('unavailable');
-      }
+      setCameraState(classifyCameraError(errName, await readCameraPermission()));
     }
   }, [stopCamera]);
 
@@ -214,34 +224,45 @@ export function QrScannerModal({
       return;
     }
 
-    void startCamera();
-
-    // Auto-recover camera silently in background if browser permission changes or tab regains focus
+    // DL-021: decide before touching the camera. Already allowed → start; never asked →
+    // show "Uključi kameru" (a tap, which iPhone requires); blocked → device steps.
+    let cancelled = false;
     let permStatus: PermissionStatus | null = null;
-    const handlePermissionOrFocus = () => {
-      if (permStatus && permStatus.state === 'granted' && !streamRef.current) {
-        void startCamera();
+    const resumeIfAllowed = () => {
+      if (!cancelled && !streamRef.current && !processingRef.current) {
+        void readCameraPermission().then((p) => {
+          if (p === 'granted' && !cancelled && !streamRef.current) void startCamera();
+        });
       }
     };
-    const handleFocus = () => {
-      if (!streamRef.current && !processingRef.current) {
-        void startCamera();
-      }
-    };
-
-    if (navigator.permissions && navigator.permissions.query) {
+    void readCameraPermission().then((permission) => {
+      if (cancelled) return;
+      const step = initialCameraStep({
+        secureContext: window.isSecureContext,
+        hasGetUserMedia: Boolean(navigator.mediaDevices?.getUserMedia),
+        permission,
+      });
+      if (step === 'START') void startCamera();
+      else setCameraState(step);
+    });
+    if (navigator.permissions?.query) {
       void navigator.permissions
         .query({ name: 'camera' as PermissionName })
         .then((status) => {
           permStatus = status;
-          status.onchange = handlePermissionOrFocus;
+          status.onchange = resumeIfAllowed;
         })
         .catch(() => undefined);
     }
-
-    window.addEventListener('focus', handleFocus);
+    // Safari has no permission change event: check again when the user comes back and every 2 s.
+    const poll = window.setInterval(resumeIfAllowed, 2000);
+    window.addEventListener('focus', resumeIfAllowed);
+    document.addEventListener('visibilitychange', resumeIfAllowed);
     return () => {
-      window.removeEventListener('focus', handleFocus);
+      cancelled = true;
+      window.clearInterval(poll);
+      window.removeEventListener('focus', resumeIfAllowed);
+      document.removeEventListener('visibilitychange', resumeIfAllowed);
       if (permStatus) permStatus.onchange = null;
       stopCamera();
     };
@@ -335,28 +356,51 @@ export function QrScannerModal({
               </div>
             )}
 
-            {(cameraState === 'denied' || cameraState === 'unavailable') && (
+            {cameraState !== 'loading' && cameraState !== 'active' && (
               <div className="rounded-xl border border-[#FFCB29] bg-[#FFCB29]/20 p-4 text-sm text-[#000000] space-y-3">
                 <div className="flex items-start gap-2.5">
                   <Camera className="h-5 w-5 text-[#000000] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold">
-                      {cameraState === 'denied'
-                        ? 'Uživo video pregled kamere je blokiran u pregledniku ili okviru (iframe).'
-                        : 'Direktan video tok kamere nije dostupan na ovom uređaju.'}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#000000]/85">
-                      Možete odmah skenirati QR kod putem direktne kamere uređaja ispod (automatska
-                      kriptografska provjera na serveru, bez ručnog unosa vremena) ili ponovo
-                      pokrenuti video nakon dozvole u postavkama preglednika.
-                    </p>
+                    <p className="font-bold">{CAMERA_PROBLEM_TITLES[cameraState]}</p>
+                    {cameraHelpSteps(cameraState, device).length > 0 && (
+                      <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed">
+                        {cameraHelpSteps(cameraState, device).map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#035EA1] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#024b82] min-h-[44px]">
+                {cameraState === 'NEEDS_PERMISSION' ? (
+                  <button
+                    type="button"
+                    onClick={() => void startCamera()}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#035EA1] px-4 py-3 text-sm font-bold text-white hover:bg-[#024b82] min-h-[48px]"
+                  >
+                    <Camera className="h-5 w-5" />
+                    Uključi kameru
+                  </button>
+                ) : (
+                  cameraState !== 'NO_CAMERA' && cameraState !== 'INSECURE_PAGE' && cameraState !== 'UNSUPPORTED' && (
+                    <button
+                      type="button"
+                      onClick={() => void startCamera()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#000000]/25 bg-white px-3.5 py-2 text-xs font-semibold text-[#000000] hover:bg-slate-50 min-h-[44px]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Pokušaj ponovo
+                    </button>
+                  )
+                )}
+
+                <div className="border-t border-[#000000]/10 pt-3">
+                  <p className="text-xs text-[#000000]/80">
+                    Ili bez dozvole: fotografišite QR kod kamerom telefona. Server ga provjerava isto.
+                  </p>
+                  <label className="mt-2 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#035EA1] bg-white px-4 py-2.5 text-xs font-semibold text-[#035EA1] hover:bg-[#035EA1]/5 min-h-[44px]">
                     <Camera className="h-4 w-4" />
-                    Slikaj / skeniraj QR kod kamerom
+                    Fotografiši QR kod
                     <input
                       type="file"
                       accept="image/*"
@@ -365,15 +409,6 @@ export function QrScannerModal({
                       className="sr-only"
                     />
                   </label>
-
-                  <button
-                    type="button"
-                    onClick={() => void startCamera()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#000000]/25 bg-white px-3.5 py-2 text-xs font-semibold text-[#000000] hover:bg-slate-50 min-h-[44px]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Pokušaj ponovo uživo kameru
-                  </button>
                 </div>
               </div>
             )}
@@ -398,6 +433,7 @@ export function QrScannerModal({
               </div>
             )}
 
+            {employee.role === 'admin' && (
             <div className="mt-4 border-t border-slate-200 pt-3">
               <button
                 type="button"
@@ -430,6 +466,7 @@ export function QrScannerModal({
                 </div>
               )}
             </div>
+            )}
           </div>
 
           <div className="mt-4 flex justify-end">
@@ -445,4 +482,15 @@ export function QrScannerModal({
       </div>
     </div>
   );
+}
+
+/** The browser's own camera answer; 'unknown' where the Permissions API has no camera entry. */
+async function readCameraPermission(): Promise<PermissionState3> {
+  try {
+    if (!navigator.permissions?.query) return 'unknown';
+    const status = await navigator.permissions.query({ name: 'camera' as PermissionName });
+    return status.state;
+  } catch {
+    return 'unknown';
+  }
 }
