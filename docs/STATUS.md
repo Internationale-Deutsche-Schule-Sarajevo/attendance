@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-16
 **Commander:** v1.11.0
-**Current sprint:** Sprint 03 APPROVED, built and deployed for the Director's phone test (sprints/SPRINT_03.md). Sprint 02 DONE (tag s02-done).
+**Current sprint:** Sprint 04 APPROVED, built and pushed (10dc1e9), not deployed (sprints/SPRINT_04.md). Sprint 05 PROPOSED (admin centre). Sprint 03 deployed for the Director's phone test; UX fixes (198b4f1) not yet deployed.
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
