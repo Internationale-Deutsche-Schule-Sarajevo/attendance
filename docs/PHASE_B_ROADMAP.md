@@ -11,8 +11,9 @@ protect.
 | **S01** | Executable rules tests: Vitest + `@firebase/rules-unit-testing` on the emulator — Dirty Dozen, active/deactivated isolation, canonical IDs, immutability | 4 | — |
 | **S02** | QR trust boundary (DL-018: Cloudflare Workers Free + Firestore REST, not Cloud Functions or Vercel; secrets in Cloudflare), Firestore transaction (replay store `qr_used_tokens` with TTL, `qr_events` / `qr_rejected_attempts`, `daily_records` sync never touching `VERIFICIRANO`), rules lockdown, App Check | 3 | free Cloudflare account (school), one `wrangler login`, go for the service-account key |
 | **S03** | Camera readiness on every device (DL-021); test hosting for the Director; verification by exception + "Zaključaj mjesec" (DL-019); push to admins on anomalies (DL-020); printed reports fit the page (A4 landscape, all columns); exports: replace `xlsx@0.18.5` (`exceljs`), XLSX 1:1 with the 30 columns of `03_DNEVNA_EVIDENCIJA`, embedded UTF-8 font in jsPDF (č ć đ š ž), `npm audit` 0 high/critical | 5 | — |
-| **S04** | Data access: date-range filters + cursor pagination in `firestoreRepo.ts`; employee selectors synced when employees load | 5 | — |
-| **S05** | Go-live: Hosting deploy, authorized domain, live QR scan on a phone with a real `@idss.ba` account, legal review sign-off, DL-012 decisions, tag `v1.0.0` | DoD 6 | DL-012 (a)–(e), live scan |
+| **S04** | Timetable + school calendar in the admin panel; lesson-start control (teacher late for first lesson), calendar-aware checks per person (PROPOSED, `sprints/SPRINT_04.md`) | — | Director 2026-12-16 |
+| **S05** | Data access: date-range filters + cursor pagination in `firestoreRepo.ts`; employee selectors synced when employees load | 5 | — |
+| **S06** | Go-live: Hosting deploy, authorized domain, live QR scan on a phone with a real `@idss.ba` account, legal review sign-off, DL-012 decisions, tag `v1.0.0` | DoD 6 | DL-012 (a)–(e), live scan |
 
 ## Definition of Done (whole Phase B)
 
