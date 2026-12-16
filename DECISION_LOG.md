@@ -236,3 +236,15 @@ SUPERSEDED.
   its key and a fresh `QR_HMAC_SECRET` were piped straight into `wrangler secret put` — never
   printed or stored. IAM API enabled for this (free). Live checks: health OK; no token / garbage
   token → 401; CORS echoes only allow-listed origins.
+
+## DL-019 — Verification by exception, month closed in one step
+
+- **Date:** 2026-12-16 · **Status:** ACCEPTED (Director: "Da, prihvatam")
+- **Problem:** Verifying every daily record one by one is not workable for ~50 staff.
+- **Decision:** A QR-recorded day is valid without an admin click (times come only from the
+  QR server, DL-018). The admin handles only days flagged as incomplete or needing
+  clarification ("Zahtijeva pažnju" list). At month end one action, "Zaključaj mjesec",
+  sets `VERIFICIRANO` on all complete records of that month before the monthly delivery of
+  copies; flagged days stay open until resolved. Each lock is written to the audit trail.
+- **Scope:** Sprint 03 (with the exports). The four category states and the rule that a
+  `VERIFICIRANO` record is never overwritten stay unchanged.
