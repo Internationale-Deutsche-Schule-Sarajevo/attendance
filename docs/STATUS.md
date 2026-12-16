@@ -9,7 +9,7 @@ Push identity: owner account via `gh` (signed in 2026-12-15).
 **Firebase:** `attendance-a35ad`. `(default)` database EXISTS (Standard, europe-west2, delete protection on; DL-015). Rules and indexes deployed.
 Auth: Email/Password + Email link on,
 Google OFF, sender "IDSS Attendance", `defaultLocale: bs`; Firebase's own `bs` template text (DL-014).
-**Production:** Firestore rules + indexes; QR Worker on Cloudflare (); no hosting deploy.
+**Production:** Firestore rules + indexes; QR Worker on Cloudflare (`idss-attendance-qr.idss-attendance.workers.dev`); no hosting deploy.
 
 ## Sprint 00 items
 | # | Item | State |
