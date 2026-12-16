@@ -304,6 +304,49 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid;
     }
 
+    // S04 (DL-022): timetable versions (create-only), teacher links, school calendar.
+    // Admin writes, admin and management read; the Worker reads with the service account.
+    match /timetables/{versionId} {
+      allow get, list: if isAdmin() || isManagement();
+      allow update, delete: if false;
+      allow create: if isValidId(versionId) && isAdmin()
+        && incoming().keys().hasOnly(['versionId', 'sourceUrl', 'validFrom', 'importedAt', 'importedBy', 'periods', 'teachers'])
+        && incoming().keys().hasAll(['versionId', 'sourceUrl', 'validFrom', 'importedAt', 'importedBy', 'periods', 'teachers'])
+        && incoming().versionId == versionId
+        && incoming().sourceUrl is string && incoming().sourceUrl.matches('^https://[^ ]{3,300}$')
+        && incoming().validFrom is string && incoming().validFrom.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().periods is list && incoming().periods.size() >= 1 && incoming().periods.size() <= 12
+        && incoming().teachers is list && incoming().teachers.size() >= 1 && incoming().teachers.size() <= 200
+        && incoming().importedAt == request.time
+        && incoming().importedBy == request.auth.uid;
+    }
+
+    match /settings/teacher_links {
+      allow get: if isAdmin() || isManagement();
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['links', 'staff', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasAll(['links', 'updatedAt', 'updatedBy'])
+        && incoming().links is list && incoming().links.size() <= 300
+        && (!('staff' in incoming()) || (incoming().staff is list && incoming().staff.size() <= 300))
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid;
+    }
+
+    match /settings/school_calendar {
+      allow get: if isAdmin() || isManagement();
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['schoolYear', 'teachingStart', 'teachingEnd', 'entries', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasAll(['schoolYear', 'teachingStart', 'teachingEnd', 'entries', 'updatedAt', 'updatedBy'])
+        && incoming().schoolYear is string && incoming().schoolYear.size() <= 20
+        && incoming().teachingStart is string && incoming().teachingStart.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().teachingEnd is string && incoming().teachingEnd.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().entries is list && incoming().entries.size() <= 400
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid;
+    }
+
     // S03 (DL-020): web-push device tokens; only active admins receive the daily check.
     match /push_tokens/{tokenId} {
       allow get: if isValidId(tokenId) && isActiveAccount() && existing().uid == request.auth.uid;

@@ -22,6 +22,9 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase/client';
+import type { SchoolCalendar } from '../domain/schoolCalendar';
+import type { StaffEntry } from '../domain/teachingControl';
+import type { TeacherLink, TimetableData, TimetableVersion } from '../domain/timetable';
 import type {
   AuditCorrection,
   CorrectionRequest,
@@ -706,5 +709,102 @@ export async function lockMonthRecords(records: DailyRecord[], admin: EmployeePr
     return done;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'daily_records');
+  }
+}
+
+// ── S04 (DL-022): timetable versions, teacher links, school calendar ──
+
+export async function fetchTimetableVersions(): Promise<TimetableVersion[]> {
+  try {
+    const snap = await getDocs(collection(db, 'timetables'));
+    return snap.docs.map((d) => d.data() as TimetableVersion).sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'timetables');
+  }
+}
+
+/** Saves a new dated timetable version (versions are never changed afterwards). */
+export async function saveTimetableVersion(
+  data: TimetableData,
+  sourceUrl: string,
+  validFrom: string,
+  adminUid: string,
+): Promise<string> {
+  const versionId = `tt-${validFrom}-${Date.now().toString(36)}`;
+  try {
+    await setDoc(doc(db, 'timetables', versionId), {
+      versionId,
+      sourceUrl,
+      validFrom,
+      importedAt: serverTimestamp(),
+      importedBy: adminUid,
+      periods: data.periods,
+      teachers: data.teachers,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `timetables/${versionId}`);
+  }
+  return versionId;
+}
+
+export interface TeacherSettings {
+  links: TeacherLink[];
+  staff: StaffEntry[];
+}
+
+const GROUPS = new Set(['NASTAVNIK', 'ODGAJATELJ', 'PRATECE']);
+
+export async function fetchTeacherLinks(): Promise<TeacherSettings> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'teacher_links'));
+    const d = snap.exists() ? snap.data() : {};
+    const links = Array.isArray(d.links) ? (d.links as TeacherLink[]) : [];
+    const staff = Array.isArray(d.staff) ? (d.staff as StaffEntry[]) : [];
+    return {
+      links: links.filter((l) => typeof l?.name === 'string' && typeof l?.email === 'string'),
+      staff: staff.filter((p) => typeof p?.fullName === 'string' && typeof p?.email === 'string' && GROUPS.has(p?.group)),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/teacher_links');
+  }
+}
+
+export async function saveTeacherLinks(settings: TeacherSettings, adminUid: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'teacher_links'), {
+      links: settings.links.map((l) => (l.manual ? { name: l.name, email: l.email, manual: true } : { name: l.name, email: l.email })),
+      staff: settings.staff.map((p) => ({ fullName: p.fullName, email: p.email, group: p.group })).slice(0, 300),
+      updatedAt: serverTimestamp(),
+      updatedBy: adminUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/teacher_links');
+  }
+}
+
+/** The saved calendar, or null when none was saved yet. */
+export async function fetchSchoolCalendar(): Promise<SchoolCalendar | null> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'school_calendar'));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return { schoolYear: d.schoolYear, teachingStart: d.teachingStart, teachingEnd: d.teachingEnd, entries: d.entries ?? [] };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/school_calendar');
+  }
+}
+
+export async function saveSchoolCalendar(cal: SchoolCalendar, adminUid: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'school_calendar'), {
+      schoolYear: cal.schoolYear,
+      teachingStart: cal.teachingStart,
+      teachingEnd: cal.teachingEnd,
+      entries: [...cal.entries].sort((a, b) => a.from.localeCompare(b.from)),
+      updatedAt: serverTimestamp(),
+      updatedBy: adminUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/school_calendar');
   }
 }

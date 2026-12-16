@@ -1,21 +1,15 @@
-import { AlertTriangle, BellRing, CalendarX, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BellRing, CalendarDays, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
+import { computeMonthAnomalies, type MonthData } from './monthAnomalies';
+import type { ControlState } from './useControlSources';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ANOMALY_LABELS,
-  detectDayAnomalies,
-  fixedPublicHolidays,
-  planMonthLock,
-  type Anomaly,
-} from '../../domain/anomalies';
+import { ANOMALY_LABELS, planMonthLock, type Anomaly } from '../../domain/anomalies';
 import { getTodaySarajevoDateKey } from '../../domain/attendanceLogic';
 import {
   fetchMonthAttendance,
-  fetchNonWorkingDays,
   lockMonthRecords,
-  saveNonWorkingDays,
 } from '../../infrastructure/firestoreRepo';
 import { enablePushOnThisDevice, pushPermission, pushSupport, sendTestPush } from '../../lib/push';
-import type { DailyRecord, EmployeeProfile, QrEventRecord, QrRejectedAttempt, RecordingRegime } from '../../types';
+import type { DailyRecord, EmployeeProfile, RecordingRegime } from '../../types';
 
 interface AttentionCenterProps {
   currentUser: EmployeeProfile;
@@ -24,18 +18,8 @@ interface AttentionCenterProps {
   readOnly: boolean;
   onOpenDay: (employee: EmployeeProfile, record: DailyRecord | null, dateKey: string) => void;
   onChanged: () => Promise<void>;
-}
-
-/** Every date of a month up to (not including) today, plus today when `includeToday`. */
-function daysOfMonth(monthKey: string, todayKey: string): string[] {
-  const [y, m] = monthKey.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const out: string[] = [];
-  for (let d = 1; d <= last; d += 1) {
-    const key = `${monthKey}-${String(d).padStart(2, '0')}`;
-    if (key <= todayKey) out.push(key);
-  }
-  return out;
+  control: ControlState;
+  onOpenCalendar: () => void;
 }
 
 const MONTHS = ['januar', 'februar', 'mart', 'april', 'maj', 'juni', 'juli', 'august', 'septembar', 'oktobar', 'novembar', 'decembar'];
@@ -46,12 +30,10 @@ const monthLabel = (monthKey: string) => {
 const shortDate = (dateKey: string) => `${dateKey.slice(8, 10)}.${dateKey.slice(5, 7)}.`;
 
 /** DL-019: only the days that need a look, and the whole month closed in one step. */
-export function AttentionCenter({ currentUser, employees, regimes, readOnly, onOpenDay, onChanged }: AttentionCenterProps) {
+export function AttentionCenter({ currentUser, employees, regimes, readOnly, onOpenDay, onChanged, control, onOpenCalendar }: AttentionCenterProps) {
   const todayKey = getTodaySarajevoDateKey();
   const [monthKey, setMonthKey] = useState(todayKey.slice(0, 7));
-  const [data, setData] = useState<{ records: DailyRecord[]; events: QrEventRecord[]; rejected: QrRejectedAttempt[] } | null>(null);
-  const [nonWorking, setNonWorking] = useState<string[]>([]);
-  const [newDay, setNewDay] = useState('');
+  const [data, setData] = useState<MonthData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,9 +44,7 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
     setLoading(true);
     setError(null);
     try {
-      const [month, days] = await Promise.all([fetchMonthAttendance(monthKey), fetchNonWorkingDays()]);
-      setData(month);
-      setNonWorking(days);
+      setData(await fetchMonthAttendance(monthKey));
     } catch {
       setError('Podatke za mjesec nije moguće učitati. Pokušajte ponovo.');
     } finally {
@@ -76,32 +56,10 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
     void load();
   }, [load]);
 
-  const nonWorkingSet = useMemo(
-    () => new Set([...nonWorking, ...fixedPublicHolidays(Number(monthKey.slice(0, 4)))]),
-    [nonWorking, monthKey],
+  const anomalies = useMemo<Anomaly[]>(
+    () => (data ? computeMonthAnomalies(data, employees, regimes, monthKey, todayKey, control.sources) : []),
+    [data, employees, regimes, monthKey, todayKey, control.sources],
   );
-
-  const anomalies = useMemo<Anomaly[]>(() => {
-    if (!data) return [];
-    const requiresQr = new Map(regimes.map((r) => [r.regimeId, r.requiresQrPresence]));
-    const people = employees.map((e) => ({
-      uid: e.uid,
-      fullName: e.fullName,
-      active: e.active,
-      requiresQr: requiresQr.get(e.recordingRegimeId) ?? true,
-    }));
-    return daysOfMonth(monthKey, todayKey).flatMap((dateKey) =>
-      detectDayAnomalies({
-        dateKey,
-        employees: people,
-        events: data.events.filter((e) => e.dateKey === dateKey),
-        rejected: data.rejected.filter((r) => r.dateKey === dateKey),
-        records: data.records.filter((r) => r.dateKey === dateKey),
-        dayOver: dateKey < todayKey,
-        nonWorkingDays: nonWorkingSet,
-      }),
-    );
-  }, [data, employees, regimes, monthKey, todayKey, nonWorkingSet]);
 
   const plan = useMemo(
     () => (data ? planMonthLock(data.records, monthKey, todayKey, anomalies) : { lock: [], skipped: [] }),
@@ -131,16 +89,6 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
       setError('Zaključavanje nije uspjelo. Ništa od neuspjelog dijela nije promijenjeno; pokušajte ponovo.');
     } finally {
       setLocking(false);
-    }
-  };
-
-  const updateNonWorking = async (next: string[]) => {
-    setError(null);
-    try {
-      await saveNonWorkingDays(next, currentUser.uid);
-      setNonWorking([...new Set(next)].sort());
-    } catch {
-      setError('Neradni dani nisu sačuvani. Pokušajte ponovo.');
     }
   };
 
@@ -285,60 +233,18 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
         </ul>
       )}
 
-      {/* Non-working days */}
-      <div className="rounded-xl border border-slate-200 p-4 space-y-3">
-        <div className="flex items-start gap-2">
-          <CalendarX className="h-5 w-5 shrink-0 text-[#035EA1]" />
-          <div>
-            <p className="text-sm font-bold text-[#000000]">Neradni dani</p>
-            <p className="text-xs text-slate-600">
-              Državni praznici sa stalnim datumom ugrađeni su. Ovdje dodajte vjerske praznike i školski raspust, da
-              sistem ne javlja „radni dan bez evidencije“ kada se ne radi.
-            </p>
-          </div>
-        </div>
-        {!readOnly && (
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              value={newDay}
-              onChange={(e) => setNewDay(e.target.value)}
-              aria-label="Neradni dan"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono text-[#000000] min-h-[44px]"
-            />
-            <button
-              type="button"
-              disabled={!newDay}
-              onClick={() => {
-                void updateNonWorking([...nonWorking, newDay]);
-                setNewDay('');
-              }}
-              className="rounded-lg bg-[#035EA1] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#024b82] disabled:opacity-50 min-h-[44px]"
-            >
-              Dodaj
-            </button>
-          </div>
-        )}
-        <div className="flex flex-wrap gap-1.5">
-          {nonWorking
-            .filter((d) => d.startsWith(monthKey.slice(0, 4)))
-            .map((d) => (
-              <span key={d} className="inline-flex items-center gap-1 rounded-full border border-slate-300 px-2.5 py-1 text-[11px] text-[#000000]">
-                {shortDate(d)}
-                {!readOnly && (
-                  <button
-                    type="button"
-                    aria-label={`Ukloni ${d}`}
-                    onClick={() => void updateNonWorking(nonWorking.filter((x) => x !== d))}
-                    className="text-[#E8262C] font-bold px-1"
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-        </div>
-      </div>
+      {/* Calendar note (S04: the calendar replaces the S03 list of non-working days) */}
+      <button
+        type="button"
+        onClick={onOpenCalendar}
+        className="flex w-full items-center gap-2 rounded-xl border border-slate-200 p-4 text-left text-xs text-[#000000] hover:bg-slate-50"
+      >
+        <CalendarDays className="h-5 w-5 shrink-0 text-[#035EA1]" />
+        <span>
+          Neradne dane, raspuste i raspored časova uređujete u kartici <strong>Nastava i kalendar</strong>.
+          {!control.calendarSaved && ' (Trenutno važi školski kalendar 2026/27 iz PDF-a.)'}
+        </span>
+      </button>
     </section>
   );
 }

@@ -273,3 +273,33 @@ SUPERSEDED.
   always offers the photo fallback. A web page cannot grant itself camera access; the
   user's one-time "Dozvoli" per device remains necessary and is stated plainly in the UI.
 - **Scope:** Sprint 03.
+
+## DL-022 — Timetable, school calendar and lesson-start control (S04)
+
+**Status:** ACCEPTED 2026-12-16 (Director: "Odobravam S04")
+**Context:** The Director wants the admin panel to use the published timetable and the school
+calendar for control: a teacher whose first lesson starts at 08:00 and who scans in at 08:01
+means the lesson started late; teachers and other staff have different holiday days.
+**Decision (proposed answers accepted):**
+1. Late = the first arrival scan (HH:mm, Sarajevo) is later than the start minute of the
+   teacher's first lesson that day (08:00 lesson, scan 08:01 → 1 min).
+2. Autumn, spring and summer holidays: no lessons (no lateness check), but working days for
+   everybody; teachers' summer days off are entered by the admin when known.
+3. Extra checks on: departure before the end of the last lesson; exit during an own lesson;
+   no scan on a day with lessons.
+4. "do DD.MM." is inclusive: other staff off 21.12.2026–04.01.2027 (back 05.01.),
+   teachers off 21.12.2026–08.01.2027 (back 11.01.).
+**How:** the timetable is read from the published page in the admin's browser (the page allows
+it), shown as a change list, saved as a dated version only after "Potvrdi"; the calendar is an
+editable list of entries with "day off for: all / teachers / other staff". Pure functions are
+shared by the app and the Worker's 18:00 check. Cost 0.
+
+## DL-023 — Staff directory and replacement teachers (2026-12-16)
+**Status:** ACCEPTED (Director's instructions during S04)
+**Context:** the timetable names a teacher who has been replaced; pre-school educators are not
+in the timetable but have teachers' holidays; support staff must never be treated as teachers;
+the Director supplied names and `@idss.ba` e-mails of all staff.
+**Decision:** a staff directory (name, e-mail, group: NASTAVNIK / ODGAJATELJ / PRATECE) kept in
+Firestore `settings/teacher_links`, edited by the admin only. Calendar group comes from the
+directory; timetable links point to e-mails, so they work before a person signs up. A manual
+link marks a replacement. Personal names and e-mails never go into the repository (public, DL-013).

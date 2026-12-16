@@ -3,6 +3,7 @@
  * (DL-020). Pure functions, shared by the app and the QR Worker's cron.
  */
 import type { DailyRecord, QrEventRecord } from '../types';
+import type { LessonSlot } from './timetable';
 
 export type AnomalyCode =
   | 'DOLAZAK_BEZ_IZLASKA'
@@ -10,7 +11,12 @@ export type AnomalyCode =
   | 'VISE_ODBIJENIH_SKENOVA'
   | 'SKEN_IZVAN_VREMENA'
   | 'RADNI_DAN_BEZ_EVIDENCIJE'
-  | 'ZAPIS_NEPOTPUN';
+  | 'ZAPIS_NEPOTPUN'
+  // S04 (DL-022): lesson-start control
+  | 'CAS_KASNIO'
+  | 'ODLAZAK_PRIJE_KRAJA_NASTAVE'
+  | 'IZLAZAK_TOKOM_CASA'
+  | 'NASTAVNI_DAN_BEZ_SKENIRANJA';
 
 /** The five checks the Director confirmed for push (DL-020). ZAPIS_NEPOTPUN is list-only. */
 export const PUSH_ANOMALY_CODES: readonly AnomalyCode[] = [
@@ -19,6 +25,10 @@ export const PUSH_ANOMALY_CODES: readonly AnomalyCode[] = [
   'VISE_ODBIJENIH_SKENOVA',
   'SKEN_IZVAN_VREMENA',
   'RADNI_DAN_BEZ_EVIDENCIJE',
+  'CAS_KASNIO',
+  'ODLAZAK_PRIJE_KRAJA_NASTAVE',
+  'IZLAZAK_TOKOM_CASA',
+  'NASTAVNI_DAN_BEZ_SKENIRANJA',
 ];
 
 export const ANOMALY_LABELS: Record<AnomalyCode, string> = {
@@ -28,6 +38,10 @@ export const ANOMALY_LABELS: Record<AnomalyCode, string> = {
   SKEN_IZVAN_VREMENA: 'Skeniranje izvan 06:00–22:00',
   RADNI_DAN_BEZ_EVIDENCIJE: 'Radni dan bez skeniranja i bez upisanog odsustva',
   ZAPIS_NEPOTPUN: 'Zapis nepotpun ili zahtijeva ispravku',
+  CAS_KASNIO: 'Čas kasnio s početkom',
+  ODLAZAK_PRIJE_KRAJA_NASTAVE: 'Odlazak prije kraja zadnjeg časa',
+  IZLAZAK_TOKOM_CASA: 'Izlazak tokom vlastitog časa',
+  NASTAVNI_DAN_BEZ_SKENIRANJA: 'Dan s nastavom bez skeniranja',
 };
 
 export interface Anomaly {
@@ -51,7 +65,13 @@ export interface DayCheckInput {
   dayOver: boolean;
   /** Days with no work expected besides weekends (public holidays), as YYYY-MM-DD. */
   nonWorkingDays?: ReadonlySet<string>;
+  /** S04: per-person day status from the school calendar (overrides `nonWorkingDays`). */
+  dayStatusFor?: (uid: string) => { dayOff: boolean };
+  /** S04: lessons of each teacher on this day (only teachers with lessons). */
+  lessonsBy?: ReadonlyMap<string, LessonSlot[]>;
 }
+
+const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 export const MAX_DAY_MINUTES = 12 * 60;
 export const REJECTED_SCAN_THRESHOLD = 3;
@@ -106,6 +126,38 @@ export function detectDayAnomalies(input: DayCheckInput): Anomaly[] {
       .map((e) => sarajevoHHmm(e.serverTimestampIso))
       .filter((t) => t < EARLIEST_SCAN || t >= LATEST_SCAN);
     if (outside.length) push('SKEN_IZVAN_VREMENA', uid, `Skeniranje u ${outside.join(', ')}.`);
+
+    // S04 (DL-022): compare with the teacher's lessons of the day.
+    const lessons = input.lessonsBy?.get(uid);
+    if (lessons?.length) {
+      const first = lessons[0];
+      const lastLesson = lessons[lessons.length - 1];
+      const arrival = sorted.find((e) => e.eventType === 'DOLAZAK');
+      if (arrival) {
+        const t = sarajevoHHmm(arrival.serverTimestampIso);
+        const late = toMin(t) - toMin(first.start);
+        if (late > 0) {
+          push('CAS_KASNIO', uid, `${first.period}. čas počinje u ${first.start}, dolazak u ${t} — kašnjenje ${late} min.`);
+        }
+      }
+      sorted.forEach((ev, i) => {
+        if (ev.eventType !== 'IZLAZAK') return;
+        const t = sarajevoHHmm(ev.serverTimestampIso);
+        const isFinal = i === sorted.length - 1;
+        if (isFinal) {
+          if (input.dayOver && t < lastLesson.end) {
+            push('ODLAZAK_PRIJE_KRAJA_NASTAVE', uid, `Odlazak u ${t}, zadnji (${lastLesson.period}.) čas traje do ${lastLesson.end}.`);
+          }
+          return;
+        }
+        const during = lessons.find((l) => t >= l.start && t < l.end);
+        if (during) {
+          const back = sorted.slice(i + 1).find((x) => x.eventType === 'POVRATAK');
+          const backAt = back ? `, povratak u ${sarajevoHHmm(back.serverTimestampIso)}` : '';
+          push('IZLAZAK_TOKOM_CASA', uid, `Izlazak u ${t} tokom ${during.period}. časa (${during.start}–${during.end})${backAt}.`);
+        }
+      });
+    }
   }
 
   for (const rec of input.records) {
@@ -129,13 +181,21 @@ export function detectDayAnomalies(input: DayCheckInput): Anomaly[] {
     if (n >= REJECTED_SCAN_THRESHOLD) push('VISE_ODBIJENIH_SKENOVA', uid, `${n} odbijenih skeniranja.`);
   }
 
-  if (input.dayOver && isWorkingDay(input.dateKey, input.nonWorkingDays)) {
+  if (input.dayOver) {
     for (const emp of input.employees) {
       if (!emp.active || !emp.requiresQr) continue;
-      if (eventsBy.has(emp.uid)) continue;
+      const working = input.dayStatusFor
+        ? !input.dayStatusFor(emp.uid).dayOff
+        : isWorkingDay(input.dateKey, input.nonWorkingDays);
+      if (!working || eventsBy.has(emp.uid)) continue;
       const rec = recordBy.get(emp.uid);
       if (hasEnteredAbsence(rec) || (rec && rec.hasRecordedTotalTime)) continue;
-      push('RADNI_DAN_BEZ_EVIDENCIJE', emp.uid, 'Nema skeniranja ni upisanog odsustva.');
+      const lessons = input.lessonsBy?.get(emp.uid);
+      if (lessons?.length) {
+        push('NASTAVNI_DAN_BEZ_SKENIRANJA', emp.uid, `${lessons.length} ${lessons.length === 1 ? 'čas' : 'časova'} po rasporedu (${lessons[0].start}–${lessons[lessons.length - 1].end}), nema skeniranja ni upisanog odsustva.`);
+      } else {
+        push('RADNI_DAN_BEZ_EVIDENCIJE', emp.uid, 'Nema skeniranja ni upisanog odsustva.');
+      }
     }
   }
 

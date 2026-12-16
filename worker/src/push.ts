@@ -5,6 +5,9 @@
  * The push carries counts only — no names on a lock screen.
  */
 import { anomalyPushSummary, detectDayAnomalies, fixedPublicHolidays, PUSH_ANOMALY_CODES } from '../../src/domain/anomalies';
+import { SCHOOL_CALENDAR_2026_27, type SchoolCalendar } from '../../src/domain/schoolCalendar';
+import { dayControl, type StaffEntry } from '../../src/domain/teachingControl';
+import type { TeacherLink, TimetableVersion } from '../../src/domain/timetable';
 import type { DailyRecord, QrEventRecord } from '../../src/types';
 import type { Firestore } from './firestore';
 import { sarajevoParts } from './qr';
@@ -105,13 +108,16 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
   if (!opts.force && Number(localTimeHHmm.slice(0, 2)) !== DAILY_CHECK_HOUR) return { ran: false, ...empty };
 
   const db = ctx.db;
-  const [employees, regimes, events, records, rejected, calendar] = await Promise.all([
+  const [employees, regimes, events, records, rejected, calendar, schoolCal, linksDoc, timetables] = await Promise.all([
     db.queryEquals('employees', { active: true }, undefined, 500),
     db.queryEquals('recording_regimes', {}, undefined, 100),
     db.queryEquals('qr_events', { dateKey }, undefined, 2000),
     db.queryEquals('daily_records', { dateKey }, undefined, 1000),
     db.queryEquals('qr_rejected_attempts', { dateKey }, undefined, 2000),
     db.get('settings/calendar'),
+    db.get('settings/school_calendar'),
+    db.get('settings/teacher_links'),
+    db.queryEquals('timetables', {}, undefined, 100),
   ]);
   const requiresQr = new Map(regimes.map((r) => [String(r.regimeId), r.requiresQrPresence !== false]));
   const stored = Array.isArray(calendar?.nonWorkingDays) ? (calendar?.nonWorkingDays as unknown[]) : [];
@@ -119,6 +125,20 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
     ...stored.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)),
     ...fixedPublicHolidays(Number(dateKey.slice(0, 4))),
   ]);
+
+  // S04 (DL-022): calendar per person (saved one, else 2026/27 from the PDF) and lessons per teacher.
+  const sources = {
+    calendar: (schoolCal as unknown as SchoolCalendar | null) ?? SCHOOL_CALENDAR_2026_27,
+    legacyNonWorking: nonWorkingDays,
+    timetables: timetables as unknown as TimetableVersion[],
+    links: (Array.isArray(linksDoc?.links) ? linksDoc.links : []) as TeacherLink[],
+    staff: (Array.isArray(linksDoc?.staff) ? linksDoc.staff : []) as StaffEntry[],
+  };
+  const control = dayControl(
+    dateKey,
+    employees.map((e) => ({ uid: String(e.uid), fullName: String(e.fullName ?? e.uid), email: String(e.email ?? ''), personCategory: String(e.personCategory ?? '') })),
+    sources,
+  );
 
   const anomalies = detectDayAnomalies({
     dateKey,
@@ -133,6 +153,7 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
     records: records as unknown as DailyRecord[],
     dayOver: true,
     nonWorkingDays,
+    ...control,
   });
   const summary = anomalyPushSummary(anomalies);
   if (!summary) return { ran: true, ...empty };

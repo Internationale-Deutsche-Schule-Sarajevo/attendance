@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  GraduationCap,
   CheckCircle2,
   ClipboardEdit,
   Database,
@@ -56,6 +57,8 @@ import type {
 import { PrintableReportCenter } from '../reports/PrintableReportCenter';
 import { DailyRecordEditorModal } from './DailyRecordEditorModal';
 import { AttentionCenter } from './AttentionCenter';
+import { TeachingCenter } from './TeachingCenter';
+import { useControlSources } from './useControlSources';
 import { KioskQrScreen } from './KioskQrScreen';
 
 interface AdminWorkspaceProps {
@@ -74,6 +77,7 @@ interface AdminWorkspaceProps {
 type AdminTab =
   | 'dashboard'
   | 'attention'
+  | 'teaching'
   | 'kiosk'
   | 'daily'
   | 'reports'
@@ -98,6 +102,9 @@ export function AdminWorkspace({
   const [activeTab, setActiveTab] = useState<AdminTab>(() =>
     new URLSearchParams(window.location.search).get('tab') === 'attention' ? 'attention' : 'dashboard',
   );
+  // S04 (DL-022): calendar, timetable versions and teacher links, shared by the tabs.
+  const control = useControlSources();
+  const [teachingSection, setTeachingSection] = useState<'control' | 'timetable' | 'calendar' | 'staff'>('control');
   const [selectedDate, setSelectedDate] = useState<string>(getTodaySarajevoDateKey());
   const [editingTarget, setEditingTarget] = useState<{
     employee: EmployeeProfile;
@@ -256,6 +263,7 @@ export function AdminWorkspace({
   const navItems: Array<{ key: AdminTab; label: string; icon: ReactNode; count?: number }> = [
     { key: 'dashboard', label: 'Pregled ustanove', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
     { key: 'attention', label: 'Zahtijeva pažnju', icon: <AlertTriangle className="h-4 w-4 shrink-0" /> },
+    { key: 'teaching', label: 'Nastava i kalendar', icon: <GraduationCap className="h-4 w-4 shrink-0" /> },
     { key: 'kiosk', label: 'Kiosk QR ekran', icon: <QrCode className="h-4 w-4 shrink-0" /> },
     {
       key: 'daily',
@@ -514,6 +522,23 @@ export function AdminWorkspace({
             readOnly={isReadOnlyManagement}
             onOpenDay={(employee, record, dateKey) => setEditingTarget({ employee, record, dateKey })}
             onChanged={onRefresh}
+            control={control}
+            onOpenCalendar={() => {
+              setTeachingSection('calendar');
+              setActiveTab('teaching');
+            }}
+          />
+        )}
+
+        {activeTab === 'teaching' && (
+          <TeachingCenter
+            key={teachingSection}
+            currentUser={currentUser}
+            employees={employees}
+            regimes={regimes}
+            readOnly={isReadOnlyManagement}
+            control={control}
+            initialSection={teachingSection}
           />
         )}
 

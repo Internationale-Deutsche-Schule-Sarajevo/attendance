@@ -1,6 +1,6 @@
 # SPRINT 04 — Timetable and school calendar: lesson-start control (zero cost)
 
-**Status:** PROPOSED 2026-12-16 — awaits the Director's approval
+**Status:** APPROVED 2026-12-16 ("Odobravam S04", proposed answers to questions 1–4 accepted) — in progress
 **Requested by:** Director, 2026-12-16 ("sistem maksimalno iskoristim za kontrolu")
 **Roadmap:** inserted as S04; former S04 (data access) becomes S05, go-live becomes S06.
 **Cost:** 0 KM (Firestore Spark, Cloudflare Workers Free; no new service).
@@ -107,3 +107,23 @@ whom. A teacher whose first lesson starts at 08:00 and who scans in at 08:01 sho
 - Rules deployed and read back; Worker redeployed with the calendar-aware 18:00 check.
 - lint 0 · build 0 · guard clean · unit / rules / worker tests green · lessons file · tag
   `s04-done`.
+
+## Progress (2026-12-16, built, not deployed)
+
+Director's additions during the sprint (2026-12-16), recorded in DL-023:
+- A replacement teacher takes over the lessons of a person named in the timetable: manual
+  link "timetable name → person who teaches", shown with the badge "zamjena".
+- Staff directory with three groups: teachers, pre-school educators (teachers' calendar, not
+  in the timetable), support staff (other-staff calendar, never compared with the timetable).
+- People are recognised by their `@idss.ba` e-mail, before and after they sign up; timetable
+  names link to e-mails automatically (also when the name differs but the mailbox matches).
+- Names and e-mails live only in Firestore (`settings/teacher_links`), entered by the admin
+  in "Nastava i kalendar → Spisak zaposlenih" (paste from Excel). Never in the public code.
+
+Built: timetable reader + versions, calendar 2026/27 + editor + year view, lesson-start
+control (monthly table, PDF, Excel), staff directory, 18:00 Worker check with calendar and
+timetable. Checks: lint 0 · lint:rules 0 · unit 42/42 (incl. render test of all four tabs) ·
+rules 320/320 · worker 26/26 · build 0 · guard clean.
+
+Open: deploy (rules, Worker, hosting) with the Director's go; live setup (paste the staff list,
+load the timetable, link the replacement, save the calendar); live lateness test; tag.
