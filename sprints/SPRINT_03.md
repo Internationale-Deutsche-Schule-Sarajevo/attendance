@@ -61,3 +61,15 @@ Inviting staff, custom domain, pagination/performance (S04), go-live (S05).
 - Approval of this sprint, and later the go for the test hosting deploy.
 - About 10 minutes on his phone at the end: open the test address, allow the camera and
   notifications once, scan, and confirm the test push.
+
+## Deploy record — 2026-12-16 (Director: "Da, objavi")
+
+| Step | Result | Read-back |
+|---|---|---|
+| FCM APIs + send role for `qr-worker` | fcm, fcmregistrations, firebaseinstallations ENABLED; role `roles/firebasecloudmessaging.admin` added | SA roles: datastore.user, firebasecloudmessaging.admin |
+| QR Worker | version d6ca0157, crons `0 16 * * *`, `0 17 * * *` | /api/health 200; /api/push/test without token 401; CORS allowlist only |
+| Firestore rules | released 00:58:19Z (unused `isValidQrRejectedAttempt` removed) | live = local; calendar + push_tokens present |
+| Test hosting | https://attendance-a35ad.web.app | pages 200; real Chrome: app SW active, push SW registers at /push/; bundle has no secrets |
+
+Not verified yet: a real push on a real device (needs the Director's tap "Uključi obavijesti"), camera on a phone.
+Note: the 18:00 check will report working days without records for everyone until staff start using the app.

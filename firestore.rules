@@ -153,24 +153,6 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
-    function isValidQrRejectedAttempt(data) {
-      return data.keys().hasAll([
-          'attemptId', 'employeeId', 'reasonCode', 'reasonMessage',
-          'qrTokenRef', 'deviceRef', 'attemptedAt'
-        ])
-        && data.keys().hasOnly([
-          'attemptId', 'employeeId', 'reasonCode', 'reasonMessage',
-          'qrTokenRef', 'deviceRef', 'attemptedAt'
-        ])
-        && isValidId(data.attemptId)
-        && isValidId(data.employeeId)
-        && data.reasonCode in ['ISTEKAO_QR', 'NEVAZECI_QR', 'DUPLI_SKEN', 'NEVAZECI_SLIJED', 'NEOVLASTEN_RACUN', 'MREZNA_GRESKA']
-        && data.reasonMessage is string && data.reasonMessage.size() >= 2 && data.reasonMessage.size() <= 240
-        && data.qrTokenRef is string && data.qrTokenRef.size() <= 128
-        && data.deviceRef is string && data.deviceRef.size() <= 120
-        && data.attemptedAt is timestamp;
-    }
-
     function isValidDailyRecord(data) {
       return data.keys().hasAll([
           'recordId', 'employeeId', 'employeeName', 'personCategory', 'dateKey',
