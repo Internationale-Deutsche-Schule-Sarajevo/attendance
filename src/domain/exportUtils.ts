@@ -36,7 +36,7 @@ export function exportToCsv(filename: string, headers: string[], rows: Array<Arr
   downloadBlob(new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }), filename.endsWith('.csv') ? filename : `${filename}.csv`);
 }
 
-function downloadBlob(blob: Blob, filename: string): void {
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -49,7 +49,7 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-function downloadXlsx(filename: string, sheets: XlsxSheet[]): void {
+export function downloadXlsx(filename: string, sheets: XlsxSheet[]): void {
   const safe = sheets.map((sh) => ({
     ...sh,
     headers: sh.headers.map((h) => String(sanitizeSpreadsheetCell(h))),

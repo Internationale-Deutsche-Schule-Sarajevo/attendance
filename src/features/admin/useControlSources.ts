@@ -4,10 +4,14 @@ import { PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27, type SchoolCalenda
 import type { ControlSources, StaffEntry } from '../../domain/teachingControl';
 import type { TeacherLink, TimetableVersion } from '../../domain/timetable';
 import {
+  DEFAULT_WORK_RULES,
   fetchNonWorkingDays,
+  fetchRecordingRegimes,
+  fetchWorkRules,
   fetchSchoolCalendar,
   fetchTeacherLinks,
   fetchTimetableVersions,
+  type WorkRules,
 } from '../../infrastructure/firestoreRepo';
 
 export interface ControlState {
@@ -21,6 +25,7 @@ export interface ControlState {
   timetables: TimetableVersion[];
   links: TeacherLink[];
   staff: StaffEntry[];
+  workRules: WorkRules;
   sources: ControlSources;
   loading: boolean;
   error: string | null;
@@ -35,6 +40,8 @@ export function useControlSources(): ControlState {
   const [timetables, setTimetables] = useState<TimetableVersion[]>([]);
   const [links, setLinks] = useState<TeacherLink[]>([]);
   const [staff, setStaff] = useState<StaffEntry[]>([]);
+  const [workRules, setWorkRules] = useState<WorkRules>(DEFAULT_WORK_RULES);
+  const [fixedRegimes, setFixedRegimes] = useState<ReadonlySet<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,12 +49,14 @@ export function useControlSources(): ControlState {
     setLoading(true);
     setError(null);
     try {
-      const [cal, pre, legacy, tts, lks] = await Promise.all([
+      const [cal, pre, legacy, tts, lks, rules, regimes] = await Promise.all([
         fetchSchoolCalendar(),
         fetchSchoolCalendar('preschool'),
         fetchNonWorkingDays(),
         fetchTimetableVersions(),
         fetchTeacherLinks(),
+        fetchWorkRules(),
+        fetchRecordingRegimes(),
       ]);
       setCalendar(cal);
       setPreschool(pre);
@@ -55,6 +64,8 @@ export function useControlSources(): ControlState {
       setTimetables(tts);
       setLinks(lks.links);
       setStaff(lks.staff);
+      setWorkRules(rules);
+      setFixedRegimes(new Set(regimes.filter((r) => r.regimeType === 'REDOVNO').map((r) => r.regimeId)));
     } catch {
       setError('Kalendar i raspored nije moguće učitati. Pokušajte ponovo.');
     } finally {
@@ -77,8 +88,11 @@ export function useControlSources(): ControlState {
       links,
       staff,
       preschoolCalendar: effectivePre,
+      staffStart: workRules.staffStartTime,
+      staffEnd: workRules.staffEndTime,
+      fixedRegimes,
     };
-  }, [effective, effectivePre, legacyDays, timetables, links, staff]);
+  }, [effective, effectivePre, legacyDays, timetables, links, staff, workRules, fixedRegimes]);
 
   return {
     calendar: effective,
@@ -89,6 +103,7 @@ export function useControlSources(): ControlState {
     timetables,
     links,
     staff,
+    workRules,
     sources,
     loading,
     error,

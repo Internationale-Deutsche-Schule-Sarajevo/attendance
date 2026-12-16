@@ -6,10 +6,13 @@
  *          POST /api/qr/validate          (active @idss.ba employee)
  *          POST /api/push/test            (active admin: test push to own devices, S03)
  *          POST /api/push/correction      (author of a fresh correction request → push to admins)
+ *          POST /api/admin/person         (active admin: block, role, archive, sign out, delete — S05)
  * Cron:    daily check at 18:00 Sarajevo → push to admins (S03, DL-020)
  * Every QR route: authentication (Firebase ID token) → authorisation (profile in the
  * transaction / issue check) → Zod validation (inside `validateScan`). CORS is an allowlist.
  */
+import { personAction, sessionRevoked } from './admin';
+import { appsScriptMailer, runMonthlyJob, type MailSender } from './monthly';
 import { AuthError, JwksCache, ServiceAccountTokenSource, verifyFirebaseIdToken } from './auth';
 import { Firestore } from './firestore';
 import { fcmSender, notifyCorrectionRequest, runDailyCheck, sendTestPush, type PushSender } from './push';
@@ -26,6 +29,10 @@ export interface Env {
   GCP_SERVICE_ACCOUNT_JSON?: string;
   /** App address opened from a push notification. */
   APP_ORIGIN?: string;
+  /** S05: Google Apps Script web app that e-mails monthly reports (school account). */
+  MAIL_SCRIPT_URL?: string;
+  /** Secret: shared with that script (Script Properties), never in source control. */
+  MAIL_SCRIPT_SECRET?: string;
   /** Local development / tests only: Firestore emulator host, e.g. 127.0.0.1:8080. */
   FIRESTORE_EMULATOR_HOST?: string;
 }
@@ -105,13 +112,28 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
   const isValidate = url.pathname === '/api/qr/validate' && request.method === 'POST';
   const isPushTest = url.pathname === '/api/push/test' && request.method === 'POST';
   const isPushCorrection = url.pathname === '/api/push/correction' && request.method === 'POST';
-  if (!isToken && !isValidate && !isPushTest && !isPushCorrection) return json({ error: 'Nije pronađeno.' }, 404, cors);
+  const isPerson = url.pathname === '/api/admin/person' && request.method === 'POST';
+  if (!isToken && !isValidate && !isPushTest && !isPushCorrection && !isPerson) return json({ error: 'Nije pronađeno.' }, 404, cors);
 
   try {
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
     if (!bearer) throw new AuthError('Korisnik nije autentificiran.', 401);
     const user = await verifyFirebaseIdToken(bearer, env.FIREBASE_PROJECT_ID, opts.jwks ?? jwks, now().getTime());
     const ctx = buildContext(env, now);
+    // S05 (DL-024): a session older than the admin's "sign out all devices" is refused everywhere.
+    if (sessionRevoked(await ctx.db.get(`employees/${user.uid}`), user.authTime)) {
+      throw new AuthError('Odjavljeni ste sa svih uređaja. Prijavite se ponovo.', 401);
+    }
+    if (isPerson) {
+      let payload: unknown = null;
+      try {
+        payload = await request.json();
+      } catch {
+        payload = null;
+      }
+      const r = await personAction({ db: ctx.db, now }, user.uid, payload);
+      return json(r.body, r.status, cors);
+    }
 
     if (isPushTest) {
       const r = await sendTestPush({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, user.uid);
@@ -153,6 +175,14 @@ export async function scheduledCheck(env: Env, opts: { now?: () => Date; send?: 
   return runDailyCheck({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, { force: opts.force });
 }
 
+/** 07:00 Sarajevo: monthly reports, reminders and corrected revisions (S05). */
+export async function scheduledMonthly(env: Env, opts: { now?: () => Date; send?: PushSender; mail?: MailSender; force?: boolean } = {}) {
+  const now = opts.now ?? (() => new Date());
+  const ctx = buildContext(env, now);
+  const mail = opts.mail ?? (env.MAIL_SCRIPT_URL && env.MAIL_SCRIPT_SECRET ? appsScriptMailer(env.MAIL_SCRIPT_URL, env.MAIL_SCRIPT_SECRET) : undefined);
+  return runMonthlyJob({ db: ctx.db, now, send: opts.send ?? pushSender(env), mail }, { force: opts.force, appUrl: env.APP_ORIGIN });
+}
+
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handle(request, env);
@@ -162,6 +192,11 @@ export default {
       scheduledCheck(env)
         .then((r) => console.log('daily-check', JSON.stringify(r)))
         .catch((err) => console.error('daily-check failed', err instanceof Error ? err.message : 'unknown')),
+    );
+    execCtx.waitUntil(
+      scheduledMonthly(env)
+        .then((r) => console.log('monthly-job', JSON.stringify(r)))
+        .catch((err) => console.error('monthly-job failed', err instanceof Error ? err.message : 'unknown')),
     );
   },
 };

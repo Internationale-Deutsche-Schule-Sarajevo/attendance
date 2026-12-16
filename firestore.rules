@@ -49,24 +49,33 @@ service cloud.firestore {
     }
 
     // S01 G1: an account counts as active only once its employee profile exists and is active.
+    // S05 (DL-024): "sign out all devices" — a session that started before it is refused.
+    function sessionOk() {
+      return !('sessionsValidAfter' in get(/databases/$(database)/documents/employees/$(request.auth.uid)).data)
+        || request.auth.token.auth_time * 1000 > get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.sessionsValidAfter.toMillis();
+    }
+
     function isActiveAccount() {
       return isAuthorizedDomain()
         && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
-        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true
+        && sessionOk();
     }
 
     function isAdmin() {
       return isAuthorizedDomain()
         && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
         && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'admin'
-        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true
+        && sessionOk();
     }
 
     function isManagement() {
       return isAuthorizedDomain()
         && exists(/databases/$(database)/documents/employees/$(request.auth.uid))
         && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.role == 'management'
-        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true;
+        && get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.active == true
+        && sessionOk();
     }
 
     function isOwner(uid) {
@@ -84,8 +93,10 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid', 'email', 'fullName', 'personCategory', 'role',
           'recordingRegimeId', 'department', 'active', 'isSynthetic',
-          'createdAt', 'updatedAt'
+          'createdAt', 'updatedAt', 'archived', 'sessionsValidAfter'
         ])
+        && (!('archived' in data) || data.archived is bool)
+        && (!('sessionsValidAfter' in data) || data.sessionsValidAfter is timestamp)
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
         && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
@@ -263,8 +274,15 @@ service cloud.firestore {
           'deliveryId', 'employeeId', 'employeeName', 'monthKey',
           'salaryPaymentDate', 'deliveryDeadlineDate', 'deliveryDate',
           'deliveryMethod', 'deliveryEvidence', 'signatureStatus',
-          'refusalNote', 'requestedCopyInMonth', 'recordedBy', 'createdAt', 'updatedAt'
+          'refusalNote', 'requestedCopyInMonth', 'recordedBy', 'createdAt', 'updatedAt',
+          // S05: automatic delivery by the Worker (revisions, reminder, confirmation time)
+          'autoDelivered', 'revision', 'deliveredAtIso', 'reminderSentAt', 'confirmedAt'
         ])
+        && (!('autoDelivered' in data) || data.autoDelivered is bool)
+        && (!('revision' in data) || (data.revision is int && data.revision >= 1 && data.revision <= 100))
+        && (!('deliveredAtIso' in data) || (data.deliveredAtIso is string && data.deliveredAtIso.size() <= 40))
+        && (!('reminderSentAt' in data) || (data.reminderSentAt is string && data.reminderSentAt.size() <= 40))
+        && (!('confirmedAt' in data) || data.confirmedAt is timestamp)
         && isValidId(data.deliveryId)
         && isValidId(data.employeeId)
         && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
@@ -358,12 +376,32 @@ service cloud.firestore {
       allow create, update: if isValidCalendarWrite();
     }
 
+    // S05 (DL-024 answer 3): work start of staff without lessons.
+    match /settings/work_rules {
+      allow get: if isAdmin() || isManagement();
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['staffStartTime', 'staffEndTime', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasAll(['staffStartTime', 'staffEndTime', 'updatedAt', 'updatedBy'])
+        && incoming().staffStartTime is string && incoming().staffStartTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && incoming().staffEndTime is string && incoming().staffEndTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid;
+    }
+
+    // S05 (DL-024): log of person actions; written only by the QR Worker (service account).
+    match /admin_actions/{actionId} {
+      allow get, list: if isAdmin() || isManagement();
+      allow create, update, delete: if false;
+    }
+
     // S03 (DL-020): web-push device tokens; only active admins receive the daily check.
     match /push_tokens/{tokenId} {
       allow get: if isValidId(tokenId) && isActiveAccount() && existing().uid == request.auth.uid;
       allow list, update: if false;
+      // S05: every active employee may register own devices (monthly report push).
       allow create: if isValidId(tokenId)
-        && isAdmin()
+        && isActiveAccount()
         && incoming().keys().hasOnly(['tokenId', 'uid', 'token', 'deviceRef', 'createdAt'])
         && incoming().keys().hasAll(['tokenId', 'uid', 'token', 'deviceRef', 'createdAt'])
         && incoming().tokenId == tokenId
@@ -402,8 +440,11 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           // S01 G5: an admin cannot change own role or active flag (no self-lockout).
-          (isAdmin() && (employeeId != request.auth.uid
-            || (incoming().role == existing().role && incoming().active == existing().active)))
+          // S05: archive and "sign out all devices" are set only by the Worker (logged).
+          (isAdmin()
+            && !incoming().diff(existing()).affectedKeys().hasAny(['archived', 'sessionsValidAfter'])
+            && (employeeId != request.auth.uid
+              || (incoming().role == existing().role && incoming().active == existing().active)))
           || (
             isOwner(employeeId)
             && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
@@ -553,8 +594,9 @@ service cloud.firestore {
           isAdmin()
           || (
             existing().employeeId == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['signatureStatus', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['signatureStatus', 'updatedAt', 'confirmedAt'])
             && incoming().signatureStatus == 'POTVDJENO_POTPISOM'
+            && (!('confirmedAt' in incoming()) || incoming().confirmedAt == request.time)
           )
         );
       allow delete: if false;

@@ -162,6 +162,27 @@ export class Firestore {
     return r.filter((x) => x.document).map((x) => fromFields(x.document?.fields ?? {}));
   }
 
+  /** Range query `from <= field <= to` with optional equality filters (S05). */
+  async queryRange(
+    collection: string,
+    field: string,
+    from: string,
+    to: string,
+    equals: Record<string, string | boolean> = {},
+    maxDocs = 5000,
+  ): Promise<Array<Record<string, unknown>>> {
+    const conds = [
+      { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN_OR_EQUAL', value: toValue(from) } },
+      { fieldFilter: { field: { fieldPath: field }, op: 'LESS_THAN_OR_EQUAL', value: toValue(to) } },
+      ...Object.entries(equals).map(([k, v]) => ({ fieldFilter: { field: { fieldPath: k }, op: 'EQUAL', value: toValue(v) } })),
+    ];
+    const r = (await this.call('/documents:runQuery', {
+      method: 'POST',
+      body: { structuredQuery: { from: [{ collectionId: collection }], where: { compositeFilter: { op: 'AND', filters: conds } }, limit: maxDocs } },
+    })) as Array<{ document?: { fields?: Record<string, FsValue> } }>;
+    return r.filter((x) => x.document).map((x) => fromFields(x.document?.fields ?? {}));
+  }
+
   /** Commits writes atomically (inside `transaction` when given). */
   async commit(writes: Write[], transaction?: string): Promise<void> {
     const body = {

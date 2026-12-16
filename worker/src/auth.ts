@@ -14,6 +14,8 @@ const CLOCK_SKEW_S = 60;
 export interface VerifiedUser {
   uid: string;
   email: string;
+  /** When the user signed in (seconds); compared with an admin's "sign out all devices". */
+  authTime: number;
 }
 
 export class AuthError extends Error {
@@ -105,7 +107,7 @@ export async function verifyFirebaseIdToken(
   if (payload.email_verified !== true || !email.endsWith(ALLOWED_DOMAIN_SUFFIX)) {
     throw new AuthError('Dozvoljeni su isključivo verificirani službeni računi @idss.ba.', 403);
   }
-  return { uid: payload.sub, email };
+  return { uid: payload.sub, email, authTime };
 }
 
 interface ServiceAccount {

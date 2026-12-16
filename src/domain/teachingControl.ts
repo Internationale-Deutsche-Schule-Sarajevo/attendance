@@ -24,6 +24,9 @@ export interface StaffEntry {
   fullName: string;
   email: string;
   group: StaffGroup;
+  /** Individual working hours (HH:mm), when they differ from the school's default. */
+  workStart?: string;
+  workEnd?: string;
 }
 
 export interface ControlEmployee {
@@ -31,6 +34,7 @@ export interface ControlEmployee {
   fullName: string;
   email?: string;
   personCategory?: string;
+  recordingRegimeId?: string;
 }
 
 export interface ControlSources {
@@ -43,9 +47,17 @@ export interface ControlSources {
   staff?: StaffEntry[];
   /** Pre-school group's calendar; applies to educators (group ODGAJATELJ). */
   preschoolCalendar?: SchoolCalendar | null;
+  /** S05: work start of staff without lessons (default 08:00) and the fixed-time regimes it applies to. */
+  staffStart?: string;
+  staffEnd?: string;
+  fixedRegimes?: ReadonlySet<string>;
 }
 
+export const DEFAULT_STAFF_START = '08:00';
+export const DEFAULT_STAFF_END = '16:00';
+
 export const STAFF_EMAIL = /^[a-z0-9._%+-]+@idss\.ba$/;
+const HOURS = /^((?:[01]\d|2[0-3]):[0-5]\d)[-–]((?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 const sameName = (a: string, b: string) => {
   const x = normalizeName(a);
@@ -82,7 +94,7 @@ export function dayControl(
   dateKey: string,
   employees: ControlEmployee[],
   src: ControlSources,
-): Pick<DayCheckInput, 'dayStatusFor' | 'lessonsBy'> {
+): Pick<DayCheckInput, 'dayStatusFor' | 'lessonsBy' | 'workStartBy' | 'workEndBy'> {
   const byUid = new Map(employees.map((e) => [e.uid, e]));
   const byEmail = new Map(employees.filter((e) => emailOf(e)).map((e) => [emailOf(e), e]));
   const statusCache = new Map<string, ReturnType<typeof dayStatus>>();
@@ -110,7 +122,21 @@ export function dayControl(
       }
     }
   }
-  return { dayStatusFor: status, lessonsBy };
+  // S05 (DL-024): staff without lessons — individual hours from the directory, else the school's
+  // default for fixed-time regimes.
+  const workStartBy = new Map<string, string>();
+  const workEndBy = new Map<string, string>();
+  for (const emp of employees) {
+    if (lessonsBy.has(emp.uid) || isTeacher(emp, src)) continue;
+    const entry = staffEntryFor(emp, src.staff);
+    const individual = Boolean(entry?.workStart || entry?.workEnd);
+    const fixed = Boolean(emp.recordingRegimeId && src.fixedRegimes?.has(emp.recordingRegimeId));
+    if (!individual && !fixed) continue;
+    if (status(emp.uid).dayOff) continue;
+    workStartBy.set(emp.uid, entry?.workStart ?? src.staffStart ?? DEFAULT_STAFF_START);
+    workEndBy.set(emp.uid, entry?.workEnd ?? src.staffEnd ?? DEFAULT_STAFF_END);
+  }
+  return { dayStatusFor: status, lessonsBy, workStartBy, workEndBy };
 }
 
 export interface TeacherMonthRow {
@@ -197,17 +223,20 @@ export function parseStaffList(
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const m = /^(.+?)(?:\t+|\s*[;,]\s*|\s{2,})(\S.*)$/.exec(line);
+    const m = /^(.+?)(?:\t+|\s*[;,]\s*|\s{2,})(\S+?)(?:(?:\t+|\s*[;,]\s*|\s+)(\S.*))?$/.exec(line);
     if (!m) {
       invalid.push({ line, reason: 'nedostaje e-mail' });
       continue;
     }
     const fullName = m[1].trim().replace(/\s+/g, ' ');
     const email = m[2].trim().toLowerCase();
+    const hours = m[3]?.trim();
+    const h = hours ? HOURS.exec(hours.replace(/\s+/g, '')) : null;
     if (fullName.length < 3) invalid.push({ line, reason: 'ime nije ispravno' });
     else if (!STAFF_EMAIL.test(email)) invalid.push({ line, reason: 'e-mail nije ispravna @idss.ba adresa' });
     else if (entries.some((e) => e.email === email)) invalid.push({ line, reason: 'e-mail se ponavlja' });
-    else entries.push({ fullName, email, group });
+    else if (hours && (!h || h[1] >= h[2])) invalid.push({ line, reason: 'radno vrijeme nije u obliku 08:00-16:00' });
+    else entries.push(h ? { fullName, email, group, workStart: h[1], workEnd: h[2] } : { fullName, email, group });
   }
   return { entries, invalid };
 }
@@ -216,6 +245,6 @@ export function parseStaffList(
 export function formatStaffList(staff: StaffEntry[], group: StaffGroup): string {
   return staff
     .filter((s) => s.group === group)
-    .map((s) => `${s.fullName}\t${s.email}`)
+    .map((s) => `${s.fullName}\t${s.email}${s.workStart && s.workEnd ? `\t${s.workStart}-${s.workEnd}` : ''}`)
     .join('\n');
 }

@@ -3,10 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/infrastructure/firestoreRepo', () => ({}));
 vi.mock('../../src/lib/feedback', () => ({ signalFeedback: () => undefined }));
+vi.mock('../../src/lib/adminApi', () => ({ runPersonAction: async () => ({ devicesRemoved: 0 }) }));
 
 import { PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27 } from '../../src/domain/schoolCalendar';
 import type { ControlState } from '../../src/features/admin/useControlSources';
 import { TeachingCenter } from '../../src/features/admin/TeachingCenter';
+import { PersonCard } from '../../src/features/admin/center/PersonCard';
+import { StatisticsCenter } from '../../src/features/admin/center/StatisticsCenter';
+import { TodayBoard } from '../../src/features/admin/center/TodayBoard';
 
 const staff = [
   { fullName: 'Ana Testić', email: 'ana.testic@idss.ba', group: 'NASTAVNIK' as const },
@@ -30,6 +34,7 @@ const control: ControlState = {
   ],
   links: [{ name: 'Ana Testić', email: 'ana.testic@idss.ba' }],
   staff,
+  workRules: { staffStartTime: '08:00', staffEndTime: '16:00' },
   sources: { calendar: SCHOOL_CALENDAR_2026_27, timetables: [], links: [], staff },
   loading: false,
   error: null,
@@ -49,4 +54,50 @@ describe('TeachingCenter renders every tab (admin screen smoke test)', () => {
       if (section === 'timetable') expect(html).toContain('Povezivanje nastavnika');
     });
   }
+});
+
+describe('S05 admin screens render', () => {
+  const emp = {
+    uid: 'e1',
+    email: 'ivo@idss.ba',
+    fullName: 'ivo',
+    personCategory: 'ADMINISTRATIVNO_OSOBLJE',
+    role: 'employee',
+    recordingRegimeId: 'r1',
+    department: '',
+    active: true,
+    isSynthetic: false,
+  } as never;
+  it('Danas board', () => {
+    const html = renderToString(
+      <TodayBoard currentUser={admin} employees={[emp]} regimes={[]} qrEvents={[]} dailyRecords={[]} control={control} readOnly={false} onRefresh={async () => undefined} />,
+    );
+    expect(html).toContain('Radno vrijeme ostalih');
+    expect(html).toContain('Ivo Prateći');
+  });
+  it('Statistika', () => {
+    const html = renderToString(<StatisticsCenter employees={[emp]} regimes={[]} correctionRequests={[]} control={control} />);
+    expect(html).toContain('Puna arhiva');
+  });
+  it('Kartica osobe: powers for admin, none for management', () => {
+    const props = {
+      employee: emp,
+      currentUser: admin,
+      regimes: [],
+      control,
+      qrEvents: [],
+      dailyRecords: [],
+      rejectedAttempts: [],
+      correctionRequests: [],
+      monthlyDeliveries: [],
+      onResolveRequest: async () => undefined,
+      onClose: () => undefined,
+      onChanged: async () => undefined,
+    };
+    const html = renderToString(<PersonCard {...props} readOnly={false} />);
+    expect(html).toContain('Ivo Prateći');
+    expect(html).toContain('Blokiraj');
+    expect(html).toContain('Obriši profil');
+    expect(renderToString(<PersonCard {...props} readOnly />)).not.toContain('Blokiraj');
+  });
 });

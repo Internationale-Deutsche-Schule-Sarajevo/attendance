@@ -16,7 +16,10 @@ export type AnomalyCode =
   | 'CAS_KASNIO'
   | 'ODLAZAK_PRIJE_KRAJA_NASTAVE'
   | 'IZLAZAK_TOKOM_CASA'
-  | 'NASTAVNI_DAN_BEZ_SKENIRANJA';
+  | 'NASTAVNI_DAN_BEZ_SKENIRANJA'
+  // S05 (DL-024 answer 3): staff without lessons on a fixed regime
+  | 'KASNI_DOLAZAK'
+  | 'RANIJI_ODLAZAK';
 
 /** The five checks the Director confirmed for push (DL-020). ZAPIS_NEPOTPUN is list-only. */
 export const PUSH_ANOMALY_CODES: readonly AnomalyCode[] = [
@@ -29,6 +32,8 @@ export const PUSH_ANOMALY_CODES: readonly AnomalyCode[] = [
   'ODLAZAK_PRIJE_KRAJA_NASTAVE',
   'IZLAZAK_TOKOM_CASA',
   'NASTAVNI_DAN_BEZ_SKENIRANJA',
+  'KASNI_DOLAZAK',
+  'RANIJI_ODLAZAK',
 ];
 
 export const ANOMALY_LABELS: Record<AnomalyCode, string> = {
@@ -42,6 +47,8 @@ export const ANOMALY_LABELS: Record<AnomalyCode, string> = {
   ODLAZAK_PRIJE_KRAJA_NASTAVE: 'Odlazak prije kraja zadnjeg časa',
   IZLAZAK_TOKOM_CASA: 'Izlazak tokom vlastitog časa',
   NASTAVNI_DAN_BEZ_SKENIRANJA: 'Dan s nastavom bez skeniranja',
+  KASNI_DOLAZAK: 'Kasni dolazak na posao',
+  RANIJI_ODLAZAK: 'Odlazak prije kraja radnog vremena',
 };
 
 export interface Anomaly {
@@ -66,9 +73,13 @@ export interface DayCheckInput {
   /** Days with no work expected besides weekends (public holidays), as YYYY-MM-DD. */
   nonWorkingDays?: ReadonlySet<string>;
   /** S04: per-person day status from the school calendar (overrides `nonWorkingDays`). */
-  dayStatusFor?: (uid: string) => { dayOff: boolean };
+  dayStatusFor?: (uid: string) => { dayOff: boolean; reason?: string };
   /** S04: lessons of each teacher on this day (only teachers with lessons). */
   lessonsBy?: ReadonlyMap<string, LessonSlot[]>;
+  /** S05: work start (HH:mm) of staff without lessons on a fixed regime, on working days. */
+  workStartBy?: ReadonlyMap<string, string>;
+  /** S05: work end (HH:mm) of the same staff. */
+  workEndBy?: ReadonlyMap<string, string>;
 }
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -97,7 +108,7 @@ export function isWorkingDay(dateKey: string, nonWorkingDays?: ReadonlySet<strin
 }
 
 /** True when any absence/non-presence category of the record was actually entered. */
-function hasEnteredAbsence(rec: DailyRecord | undefined): boolean {
+export function hasEnteredAbsence(rec: DailyRecord | undefined): boolean {
   if (!rec) return false;
   return Object.values(rec.categoryStates ?? {}).some((e) => e?.status === 'UNESENO_VERIFICIRANO');
 }
@@ -126,6 +137,23 @@ export function detectDayAnomalies(input: DayCheckInput): Anomaly[] {
       .map((e) => sarajevoHHmm(e.serverTimestampIso))
       .filter((t) => t < EARLIEST_SCAN || t >= LATEST_SCAN);
     if (outside.length) push('SKEN_IZVAN_VREMENA', uid, `Skeniranje u ${outside.join(', ')}.`);
+
+    // S05 (DL-024): staff without lessons — arrival after the work start.
+    const workStart = input.lessonsBy?.get(uid)?.length ? undefined : input.workStartBy?.get(uid);
+    if (workStart) {
+      const arrival = sorted.find((e) => e.eventType === 'DOLAZAK');
+      if (arrival) {
+        const t = sarajevoHHmm(arrival.serverTimestampIso);
+        const late = toMin(t) - toMin(workStart);
+        if (late > 0) push('KASNI_DOLAZAK', uid, `Početak rada u ${workStart}, dolazak u ${t} — kašnjenje ${late} min.`);
+      }
+    }
+    const workEnd = input.lessonsBy?.get(uid)?.length ? undefined : input.workEndBy?.get(uid);
+    if (workEnd && input.dayOver && last.eventType === 'IZLAZAK') {
+      const t = sarajevoHHmm(last.serverTimestampIso);
+      const early = toMin(workEnd) - toMin(t);
+      if (early > 0) push('RANIJI_ODLAZAK', uid, `Kraj rada u ${workEnd}, odlazak u ${t} — ${early} min ranije.`);
+    }
 
     // S04 (DL-022): compare with the teacher's lessons of the day.
     const lessons = input.lessonsBy?.get(uid);

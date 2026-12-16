@@ -537,7 +537,8 @@ function StaffSection({ currentUser, employees, readOnly, control }: { currentUs
     <div className="space-y-4">
       <p className="text-xs text-slate-600">
         Jedan red po osobi: <strong>Ime Prezime</strong>, zatim tab (ili zarez) i <strong>@idss.ba e-mail</strong> — može se
-        zalijepiti iz Excela. Sistem osobu prepoznaje po e-mailu, i kada se prijavi kasnije. Nastavnici i odgajatelji rade po
+        zalijepiti iz Excela. Ko ima drugačije radno vrijeme od zajedničkog, u istom redu dobije i treću kolonu, npr.{' '}
+        <strong>12:00-16:00</strong>. Sistem osobu prepoznaje po e-mailu, i kada se prijavi kasnije. Nastavnici i odgajatelji rade po
         nastavničkom kalendaru; prateće osoblje po kalendaru ostalih zaposlenih i nikada se ne poredi s rasporedom časova.
       </p>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -559,7 +560,8 @@ function StaffSection({ currentUser, employees, readOnly, control }: { currentUs
             <ul className="space-y-0.5 text-[11px]">
               {entries.map((p) => (
                 <li key={p.email} className={dupes.includes(p.email) ? 'text-[#E8262C]' : 'text-[#000000]'}>
-                  {p.fullName} · <span className="font-mono">{p.email}</span> ·{' '}
+                  {p.fullName} · <span className="font-mono">{p.email}</span>
+                  {p.workStart && p.workEnd && <span className="font-mono"> · {p.workStart}–{p.workEnd}</span>} ·{' '}
                   {dupes.includes(p.email) ? <strong>e-mail i na drugoj listi</strong> : hasAccount(p.email) ? '✓ prijavljen' : 'još se nije prijavio'}
                 </li>
               ))}

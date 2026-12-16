@@ -25,16 +25,15 @@ import {
   DEFAULT_REGIMES,
   ensureDefaultRegimesIfAdmin,
   ensureEmployeeProfile,
-  fetchAllDailyRecords,
+  adminStartRange,
   fetchAllEmployees,
-  fetchAllQrEvents,
+  fetchAttendanceRange,
   fetchAuditCorrections,
   fetchCorrectionRequests,
   fetchEmployeeDailyRecords,
   fetchEmployeeQrEvents,
   fetchMonthlyDeliveries,
   fetchRecordingRegimes,
-  fetchRejectedAttempts,
 } from './infrastructure/firestoreRepo';
 import {
   auth,
@@ -109,19 +108,19 @@ function AttendanceShell() {
       setMyDeliveries(empDelivs);
 
       if (profile.role === 'admin' || profile.role === 'management') {
-        const [emps, evs, rej, recs, reqs, audits, delivs] = await Promise.all([
+        // S05 (DL-024): previous + current month by date range, read in pages (no 200-item cap).
+        const [from, to] = adminStartRange();
+        const [emps, range, reqs, audits, delivs] = await Promise.all([
           fetchAllEmployees(),
-          fetchAllQrEvents(),
-          fetchRejectedAttempts(),
-          fetchAllDailyRecords(),
-          fetchCorrectionRequests(),
-          fetchAuditCorrections(),
-          fetchMonthlyDeliveries(),
+          fetchAttendanceRange(from, to),
+          fetchCorrectionRequests(undefined, 500),
+          fetchAuditCorrections(undefined, 500),
+          fetchMonthlyDeliveries(undefined, 1000),
         ]);
         setAllEmployees(emps);
-        setAllQrEvents(evs);
-        setAllRejectedAttempts(rej);
-        setAllDailyRecords(recs);
+        setAllQrEvents([...range.events].sort((a, b) => b.serverTimestampIso.localeCompare(a.serverTimestampIso)));
+        setAllRejectedAttempts(range.rejected);
+        setAllDailyRecords([...range.records].sort((a, b) => b.dateKey.localeCompare(a.dateKey)));
         setAllRequests(reqs);
         setAllAuditCorrections(audits);
         setAllDeliveries(delivs);
@@ -183,8 +182,19 @@ function AttendanceShell() {
           setEmployeeProfile(null);
           setNeedsEmailVerification(false);
           setAuthError(
-            'Vaš korisnički račun je deaktiviran. Obratite se administratoru evidencije u školi.',
+            'Vaš korisnički račun je blokiran. Obratite se administratoru evidencije u školi.',
           );
+          return;
+        }
+        // S05 (DL-024): an admin signed this person out of all devices after this sign-in.
+        const revokedAt = (profile.sessionsValidAfter as { toMillis?: () => number } | undefined)?.toMillis?.();
+        const signedInAt = Date.parse(tokenResult.authTime);
+        if (revokedAt && Number.isFinite(signedInAt) && signedInAt <= revokedAt) {
+          await signOut(auth);
+          setFirebaseUser(null);
+          setEmployeeProfile(null);
+          setNeedsEmailVerification(false);
+          setAuthError('Odjavljeni ste sa svih uređaja. Prijavite se ponovo.');
           return;
         }
         setAuthError(null);

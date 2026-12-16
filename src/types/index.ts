@@ -85,6 +85,10 @@ export interface EmployeeProfile {
   department: string;
   active: boolean;
   isSynthetic: boolean;
+  /** S05: archived = blocked and hidden from lists; records kept (DL-024). */
+  archived?: boolean;
+  /** S05: sessions that started before this were signed out by an admin. */
+  sessionsValidAfter?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -207,6 +211,12 @@ export interface MonthlyDelivery {
   refusalNote: string;
   requestedCopyInMonth: boolean;
   recordedBy: string;
+  /** S05: delivered automatically by the Worker; revisions after later corrections. */
+  autoDelivered?: boolean;
+  revision?: number;
+  deliveredAtIso?: string;
+  reminderSentAt?: string;
+  confirmedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

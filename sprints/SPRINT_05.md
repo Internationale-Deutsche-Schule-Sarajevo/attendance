@@ -1,6 +1,6 @@
 # Sprint 05 — Admin centre: statistics and full control
 
-**Status:** PROPOSED (awaiting the Director's approval)
+**Status:** APPROVED 2026-12-16 ("Odobravam S05"; proposed answers 1–5 accepted, DL-024)
 **Request (Director, 2026-12-16):** "Na panelu admin želim sve moguće korisne informacije,
 statistike. Admin ima sve ovlasti (blokirati, odobriti, obrisati, izvesti...)."
 **Cost:** 0 (Firebase Spark, Cloudflare Free; no new services). Includes the former S05
@@ -49,6 +49,25 @@ PDF/Excel reports, audit and QR history, anomaly list, 18:00 push, S04 lesson co
 5. **Monthly report — open correction requests on that day.** Default: the report is sent as the
    records stand; when a correction is approved later, a corrected version is sent automatically
    and the first one stays on record.
+
+## Build status (2026-12-16, not deployed)
+Built and tested locally, waiting for the Director's go to publish:
+- "Danas" board on the overview; "Statistika" tab (month / school year / range, groups, top lists,
+  Excel / PDF, full archive Excel + JSON); person card from every list (block, unblock, role,
+  archive, restore, sign out of all devices, delete only without records, approve / reject,
+  action history) via Worker `/api/admin/person`, logged in `admin_actions`.
+- Work hours per person (DL-025), lateness and early departure for other staff.
+- Automatic monthly report at 07:00 (Worker crons 05:00 / 06:00 UTC): delivery record, push,
+  e-mail via Google Apps Script (Director's step 6 in KORACI_DIREKTORA), reminder after 3
+  working days, corrected revision after a later correction.
+- Employee: notifications for the report, "Moja statistika", revision label.
+- Checks: unit 58/58 · rules 328/328 · worker 37/37 · lint 0 · build OK · guard clean · wrangler dry-run OK.
+- Not yet: invitation text with copy button (who has not signed in yet); live check of admin
+  screens needs the Director's sign-in.
+
+## Proposed addition (needs the Director's answers): wall QR screen at the entrance
+See the message of 2026-12-16 — dedicated wall device account (role `kiosk`, may only show
+the QR), full-screen bilingual page with logo and large rotating QR.
 
 ## Definition of Done
 lint 0 · build 0 · guard clean · unit / rules / worker tests green · render test of every new

@@ -8,7 +8,9 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
+  type QueryDocumentSnapshot,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -215,7 +217,7 @@ export async function fetchAllDailyRecords(maxItems = 200): Promise<DailyRecord[
   }
 }
 
-export async function fetchAllEmployees(maxItems = 100): Promise<EmployeeProfile[]> {
+export async function fetchAllEmployees(maxItems = 500): Promise<EmployeeProfile[]> {
   const path = 'employees';
   try {
     const q = query(collection(db, path), limit(maxItems));
@@ -409,6 +411,7 @@ export async function confirmMonthlyDeliveryByEmployee(deliveryId: string): Prom
   try {
     await updateDoc(doc(db, 'monthly_deliveries', deliveryId), {
       signatureStatus: 'POTVDJENO_POTPISOM',
+      confirmedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -627,28 +630,57 @@ function monthRange(monthKey: string): [string, string] {
   return [`${monthKey}-01`, `${monthKey}-31`];
 }
 
-export async function fetchMonthAttendance(monthKey: string): Promise<{
+// ---------------------------------------------------------------------------
+// S05 (DL-024): date-range reads with cursor pagination (a whole school year loads in pages).
+// ---------------------------------------------------------------------------
+
+export const RANGE_PAGE_SIZE = 500;
+const RANGE_MAX_DOCS = 50_000;
+
+/** All documents of `name` with `dateKey` in [from, to], read page by page in dateKey order. */
+export async function fetchByDateRange<T>(name: string, from: string, to: string, pageSize = RANGE_PAGE_SIZE): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: QueryDocumentSnapshot | undefined;
+  try {
+    while (out.length < RANGE_MAX_DOCS) {
+      const parts = [where('dateKey', '>=', from), where('dateKey', '<=', to), orderBy('dateKey'), limit(pageSize)];
+      const snap = await getDocs(query(collection(db, name), ...parts, ...(cursor ? [startAfter(cursor)] : [])));
+      out.push(...snap.docs.map((d) => d.data() as T));
+      if (snap.docs.length < pageSize) break;
+      cursor = snap.docs[snap.docs.length - 1];
+    }
+    return out;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, name);
+  }
+}
+
+export interface AttendanceRange {
   records: DailyRecord[];
   events: QrEventRecord[];
   rejected: QrRejectedAttempt[];
-}> {
+}
+
+export async function fetchAttendanceRange(from: string, to: string): Promise<AttendanceRange> {
+  const [records, events, rejected] = await Promise.all([
+    fetchByDateRange<DailyRecord>('daily_records', from, to),
+    fetchByDateRange<QrEventRecord>('qr_events', from, to),
+    fetchByDateRange<QrRejectedAttempt>('qr_rejected_attempts', from, to),
+  ]);
+  return { records, events, rejected };
+}
+
+/** First day of the previous month → today: what the admin screens load at start. */
+export function adminStartRange(todayKey = getTodaySarajevoDateKey()): [string, string] {
+  const y = Number(todayKey.slice(0, 4));
+  const m = Number(todayKey.slice(5, 7));
+  const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+  return [`${prev}-01`, todayKey];
+}
+
+export async function fetchMonthAttendance(monthKey: string): Promise<AttendanceRange> {
   const [from, to] = monthRange(monthKey);
-  try {
-    const byMonth = (name: string) =>
-      getDocs(query(collection(db, name), where('dateKey', '>=', from), where('dateKey', '<=', to), limit(5000)));
-    const [rec, ev, rej] = await Promise.all([
-      byMonth('daily_records'),
-      byMonth('qr_events'),
-      byMonth('qr_rejected_attempts'),
-    ]);
-    return {
-      records: rec.docs.map((d) => d.data() as DailyRecord),
-      events: ev.docs.map((d) => d.data() as QrEventRecord),
-      rejected: rej.docs.map((d) => d.data() as QrRejectedAttempt),
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, 'daily_records');
-  }
+  return fetchAttendanceRange(from, to);
 }
 
 export async function fetchNonWorkingDays(): Promise<string[]> {
@@ -773,7 +805,9 @@ export async function saveTeacherLinks(settings: TeacherSettings, adminUid: stri
   try {
     await setDoc(doc(db, 'settings', 'teacher_links'), {
       links: settings.links.map((l) => (l.manual ? { name: l.name, email: l.email, manual: true } : { name: l.name, email: l.email })),
-      staff: settings.staff.map((p) => ({ fullName: p.fullName, email: p.email, group: p.group })).slice(0, 300),
+      staff: settings.staff
+        .map((p) => ({ fullName: p.fullName, email: p.email, group: p.group, ...(p.workStart && p.workEnd ? { workStart: p.workStart, workEnd: p.workEnd } : {}) }))
+        .slice(0, 300),
       updatedAt: serverTimestamp(),
       updatedBy: adminUid,
     });
@@ -809,4 +843,108 @@ export async function saveSchoolCalendar(cal: SchoolCalendar, adminUid: string, 
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `settings/${CALENDAR_DOC[kind]}`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// S05 (DL-024 answer 3): work start of staff without lessons.
+// ---------------------------------------------------------------------------
+
+export interface WorkRules {
+  /** HH:mm; staff on a fixed regime arriving later are late. */
+  staffStartTime: string;
+  /** HH:mm; leaving earlier is an early departure. */
+  staffEndTime: string;
+}
+
+export const DEFAULT_WORK_RULES: WorkRules = { staffStartTime: '08:00', staffEndTime: '16:00' };
+
+export async function fetchWorkRules(): Promise<WorkRules> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'work_rules'));
+    const d = snap.exists() ? snap.data() : {};
+    const ok = (v: unknown): v is string => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v);
+    return {
+      staffStartTime: ok(d.staffStartTime) ? d.staffStartTime : DEFAULT_WORK_RULES.staffStartTime,
+      staffEndTime: ok(d.staffEndTime) ? d.staffEndTime : DEFAULT_WORK_RULES.staffEndTime,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/work_rules');
+  }
+}
+
+export async function saveWorkRules(rules: WorkRules, adminUid: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'work_rules'), { staffStartTime: rules.staffStartTime, staffEndTime: rules.staffEndTime, updatedAt: serverTimestamp(), updatedBy: adminUid });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/work_rules');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// S05 (DL-024): log of person actions (written by the QR Worker).
+// ---------------------------------------------------------------------------
+
+export interface AdminActionLog {
+  actionId: string;
+  action: string;
+  label: string;
+  targetUid: string;
+  targetEmail: string;
+  byUid: string;
+  byEmail: string;
+  detail: string;
+  at?: { toDate?: () => Date } | string;
+}
+
+export async function fetchAdminActions(targetUid?: string, maxItems = 100): Promise<AdminActionLog[]> {
+  try {
+    const q = targetUid
+      ? query(collection(db, 'admin_actions'), where('targetUid', '==', targetUid), limit(maxItems))
+      : query(collection(db, 'admin_actions'), limit(maxItems));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as AdminActionLog).sort((a, b) => b.actionId.localeCompare(a.actionId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'admin_actions');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// S05 (DL-024): full archive of a period (every collection, nothing summarised).
+// ---------------------------------------------------------------------------
+
+export interface ArchiveBundle {
+  from: string;
+  to: string;
+  employees: EmployeeProfile[];
+  qr_events: QrEventRecord[];
+  daily_records: DailyRecord[];
+  qr_rejected_attempts: QrRejectedAttempt[];
+  correction_requests: CorrectionRequest[];
+  audit_corrections: AuditCorrection[];
+  monthly_deliveries: MonthlyDelivery[];
+  admin_actions: AdminActionLog[];
+}
+
+export async function fetchArchive(from: string, to: string): Promise<ArchiveBundle> {
+  const [att, employees, requests, corrections, deliveries, actions] = await Promise.all([
+    fetchAttendanceRange(from, to),
+    fetchAllEmployees(),
+    fetchByDateRange<CorrectionRequest>('correction_requests', from, to),
+    fetchByDateRange<AuditCorrection>('audit_corrections', from, to),
+    fetchMonthlyDeliveries(undefined, 5000),
+    fetchAdminActions(undefined, 2000),
+  ]);
+  const [fromM, toM] = [from.slice(0, 7), to.slice(0, 7)];
+  return {
+    from,
+    to,
+    employees,
+    qr_events: att.events,
+    daily_records: att.records,
+    qr_rejected_attempts: att.rejected,
+    correction_requests: requests,
+    audit_corrections: corrections,
+    monthly_deliveries: deliveries.filter((d) => d.monthKey >= fromM && d.monthKey <= toM),
+    admin_actions: actions,
+  };
 }

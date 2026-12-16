@@ -6,7 +6,7 @@
  */
 import { anomalyPushSummary, detectDayAnomalies, fixedPublicHolidays, PUSH_ANOMALY_CODES } from '../../src/domain/anomalies';
 import { PRESCHOOL_CALENDAR_2026_27, SCHOOL_CALENDAR_2026_27, type SchoolCalendar } from '../../src/domain/schoolCalendar';
-import { dayControl, type StaffEntry } from '../../src/domain/teachingControl';
+import { dayControl, DEFAULT_STAFF_END, DEFAULT_STAFF_START, type StaffEntry } from '../../src/domain/teachingControl';
 import type { TeacherLink, TimetableVersion } from '../../src/domain/timetable';
 import type { DailyRecord, QrEventRecord } from '../../src/types';
 import type { Firestore } from './firestore';
@@ -57,7 +57,7 @@ export function fcmSender(projectId: string, getAccessToken: () => Promise<strin
   };
 }
 
-interface TokenDoc {
+export interface TokenDoc {
   tokenId: string;
   uid: string;
   token: string;
@@ -73,7 +73,7 @@ async function activeAdminTokens(db: Firestore): Promise<{ admins: Set<string>; 
   return { admins, tokens };
 }
 
-async function deliver(ctx: PushContext, tokens: TokenDoc[], message: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
+export async function deliver(ctx: PushContext, tokens: TokenDoc[], message: PushMessage): Promise<{ sent: number; removed: number; failed: number }> {
   let sent = 0;
   let failed = 0;
   const gone: string[] = [];
@@ -85,6 +85,53 @@ async function deliver(ctx: PushContext, tokens: TokenDoc[], message: PushMessag
   }
   await ctx.db.deleteDocs(gone).catch(() => undefined);
   return { sent, removed: gone.length, failed };
+}
+
+/** Employee as the shared checks see it. */
+export function controlEmployee(e: Record<string, unknown>) {
+  return {
+    uid: String(e.uid),
+    fullName: String(e.fullName ?? e.uid),
+    email: String(e.email ?? ''),
+    personCategory: String(e.personCategory ?? ''),
+    recordingRegimeId: String(e.recordingRegimeId ?? ''),
+  };
+}
+
+/**
+ * Active (not archived) employees, regimes and the calendar/timetable/directory sources the
+ * shared checks need (S04/S05). `years`: calendar years whose fixed public holidays apply.
+ */
+export async function loadControl(db: Firestore, years: number[]) {
+  const [allEmployees, regimes, calendar, schoolCal, linksDoc, timetables, preschoolCal, workRules] = await Promise.all([
+    db.queryEquals('employees', { active: true }, undefined, 500),
+    db.queryEquals('recording_regimes', {}, undefined, 100),
+    db.get('settings/calendar'),
+    db.get('settings/school_calendar'),
+    db.get('settings/teacher_links'),
+    db.queryEquals('timetables', {}, undefined, 100),
+    db.get('settings/preschool_calendar'),
+    db.get('settings/work_rules'),
+  ]);
+  const employees = allEmployees.filter((e) => e.archived !== true);
+  const stored = Array.isArray(calendar?.nonWorkingDays) ? (calendar?.nonWorkingDays as unknown[]) : [];
+  const nonWorkingDays = new Set([
+    ...stored.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)),
+    ...years.flatMap((y) => fixedPublicHolidays(y)),
+  ]);
+  const hhmm = (v: unknown, dflt: string) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : dflt);
+  const sources = {
+    calendar: (schoolCal as unknown as SchoolCalendar | null) ?? SCHOOL_CALENDAR_2026_27,
+    preschoolCalendar: (preschoolCal as unknown as SchoolCalendar | null) ?? PRESCHOOL_CALENDAR_2026_27,
+    legacyNonWorking: nonWorkingDays,
+    timetables: timetables as unknown as TimetableVersion[],
+    links: (Array.isArray(linksDoc?.links) ? linksDoc.links : []) as TeacherLink[],
+    staff: (Array.isArray(linksDoc?.staff) ? linksDoc.staff : []) as StaffEntry[],
+    staffStart: hhmm(workRules?.staffStartTime, DEFAULT_STAFF_START),
+    staffEnd: hhmm(workRules?.staffEndTime, DEFAULT_STAFF_END),
+    fixedRegimes: new Set(regimes.filter((r) => r.regimeType === 'REDOVNO').map((r) => String(r.regimeId))),
+  };
+  return { employees, regimes, sources, nonWorkingDays };
 }
 
 export interface DailyCheckResult {
@@ -108,39 +155,15 @@ export async function runDailyCheck(ctx: PushContext, opts: { force?: boolean } 
   if (!opts.force && Number(localTimeHHmm.slice(0, 2)) !== DAILY_CHECK_HOUR) return { ran: false, ...empty };
 
   const db = ctx.db;
-  const [employees, regimes, events, records, rejected, calendar, schoolCal, linksDoc, timetables, preschoolCal] = await Promise.all([
-    db.queryEquals('employees', { active: true }, undefined, 500),
-    db.queryEquals('recording_regimes', {}, undefined, 100),
+  const [{ employees, regimes, sources, nonWorkingDays }, events, records, rejected] = await Promise.all([
+    loadControl(db, [Number(dateKey.slice(0, 4))]),
     db.queryEquals('qr_events', { dateKey }, undefined, 2000),
     db.queryEquals('daily_records', { dateKey }, undefined, 1000),
     db.queryEquals('qr_rejected_attempts', { dateKey }, undefined, 2000),
-    db.get('settings/calendar'),
-    db.get('settings/school_calendar'),
-    db.get('settings/teacher_links'),
-    db.queryEquals('timetables', {}, undefined, 100),
-    db.get('settings/preschool_calendar'),
   ]);
   const requiresQr = new Map(regimes.map((r) => [String(r.regimeId), r.requiresQrPresence !== false]));
-  const stored = Array.isArray(calendar?.nonWorkingDays) ? (calendar?.nonWorkingDays as unknown[]) : [];
-  const nonWorkingDays = new Set([
-    ...stored.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)),
-    ...fixedPublicHolidays(Number(dateKey.slice(0, 4))),
-  ]);
 
-  // S04 (DL-022): calendar per person (saved one, else 2026/27 from the PDF) and lessons per teacher.
-  const sources = {
-    calendar: (schoolCal as unknown as SchoolCalendar | null) ?? SCHOOL_CALENDAR_2026_27,
-    preschoolCalendar: (preschoolCal as unknown as SchoolCalendar | null) ?? PRESCHOOL_CALENDAR_2026_27,
-    legacyNonWorking: nonWorkingDays,
-    timetables: timetables as unknown as TimetableVersion[],
-    links: (Array.isArray(linksDoc?.links) ? linksDoc.links : []) as TeacherLink[],
-    staff: (Array.isArray(linksDoc?.staff) ? linksDoc.staff : []) as StaffEntry[],
-  };
-  const control = dayControl(
-    dateKey,
-    employees.map((e) => ({ uid: String(e.uid), fullName: String(e.fullName ?? e.uid), email: String(e.email ?? ''), personCategory: String(e.personCategory ?? '') })),
-    sources,
-  );
+  const control = dayControl(dateKey, employees.map(controlEmployee), sources);
 
   const anomalies = detectDayAnomalies({
     dateKey,

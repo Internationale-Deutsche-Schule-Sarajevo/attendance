@@ -78,3 +78,22 @@ Javite: „zeleno, iskorišten, istekao“ — ili pošaljite snimak ekrana.
 4. **Obavijesti:** Administracija → Zahtijeva pažnju → „Uključi obavijesti“ → „Dozvoli“ →
    „Pošalji probnu obavijest“. Očekivano: obavijest na telefonu za nekoliko sekundi.
 5. Javite rezultat (ili snimak ekrana).
+
+## Korak 6 — Mjesečni izvještaj e-mailom (S05, jednom, oko 10 minuta)
+
+Izvještaj se uvijek pojavljuje u aplikaciji i šalje obavijest na telefon. E-mail je dodatak i
+radi tek kada uradite ovaj korak. Sve je besplatno.
+
+1. Prijavite se u Google sa **školskim** računom (@idss.ba) i otvorite https://script.google.com.
+2. **Novi projekat**. Nazovite ga „IDSS Attendance e-mail“.
+3. Obrišite sav tekst u editoru i zalijepite sadržaj datoteke `docs/apps-script/MonthlyMail.gs`
+   (ja Vam ga dam spremnog za lijepljenje). Sačuvajte.
+4. Lijevo: **Postavke projekta** (zupčanik) → dolje **Svojstva skripte** → **Dodaj svojstvo**:
+   naziv `MAIL_SECRET`, vrijednost: dugi tajni kod koji Vam ja pripremim. Sačuvajte.
+5. Gore desno: **Implementiraj → Nova implementacija** → vrsta **Web aplikacija**.
+   „Izvrši kao“: **Ja**. „Ko ima pristup“: **Bilo ko**. Kliknite **Implementiraj** i odobrite
+   pristup Gmailu kada Google pita.
+6. Kopirajte **URL web aplikacije** i pošaljite mi ga. Ja ga upišem u server, zajedno s istim
+   tajnim kodom; kod nigdje ne stoji u kodu ni na GitHubu.
+
+Ko nema ovaj kod, ne može ništa poslati preko skripte; skripta šalje samo na adrese @idss.ba.

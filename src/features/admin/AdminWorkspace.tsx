@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BarChart3,
   GraduationCap,
   CheckCircle2,
   ClipboardEdit,
@@ -60,6 +61,11 @@ import { AttentionCenter } from './AttentionCenter';
 import { TeachingCenter } from './TeachingCenter';
 import { useControlSources } from './useControlSources';
 import { KioskQrScreen } from './KioskQrScreen';
+import { StatisticsCenter } from './center/StatisticsCenter';
+import { TodayBoard } from './center/TodayBoard';
+import { PersonCard } from './center/PersonCard';
+import { runPersonAction } from '../../lib/adminApi';
+import { displayName } from '../../domain/teachingControl';
 
 interface AdminWorkspaceProps {
   currentUser: EmployeeProfile;
@@ -76,6 +82,7 @@ interface AdminWorkspaceProps {
 
 type AdminTab =
   | 'dashboard'
+  | 'stats'
   | 'attention'
   | 'teaching'
   | 'kiosk'
@@ -139,6 +146,8 @@ export function AdminWorkspace({
     requestedCopyInMonth: false,
   });
   const [savingDelivery, setSavingDelivery] = useState(false);
+  const [personUid, setPersonUid] = useState<string | null>(null);
+  const person = personUid ? employees.find((e) => e.uid === personUid) ?? null : null;
 
   const todayKey = getTodaySarajevoDateKey();
   const activeEmployees = employees.filter((e) => e.active);
@@ -262,6 +271,7 @@ export function AdminWorkspace({
 
   const navItems: Array<{ key: AdminTab; label: string; icon: ReactNode; count?: number }> = [
     { key: 'dashboard', label: 'Pregled ustanove', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
+    { key: 'stats', label: 'Statistika', icon: <BarChart3 className="h-4 w-4 shrink-0" /> },
     { key: 'attention', label: 'Zahtijeva pažnju', icon: <AlertTriangle className="h-4 w-4 shrink-0" /> },
     { key: 'teaching', label: 'Nastava i kalendar', icon: <GraduationCap className="h-4 w-4 shrink-0" /> },
     { key: 'kiosk', label: 'Kiosk QR ekran', icon: <QrCode className="h-4 w-4 shrink-0" /> },
@@ -387,6 +397,17 @@ export function AdminWorkspace({
 
         {activeTab === 'dashboard' && (
           <div className="space-y-6">
+            <TodayBoard
+              currentUser={currentUser}
+              employees={employees}
+              regimes={regimes}
+              qrEvents={qrEvents}
+              dailyRecords={dailyRecords}
+              control={control}
+              readOnly={isReadOnlyManagement}
+              onRefresh={onRefresh}
+              onOpenPerson={setPersonUid}
+            />
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
                 <div className="h-1 w-full bg-[#035EA1]" />
@@ -512,6 +533,10 @@ export function AdminWorkspace({
               )}
             </section>
           </div>
+        )}
+
+        {activeTab === 'stats' && (
+          <StatisticsCenter employees={employees} regimes={regimes} correctionRequests={correctionRequests} control={control} onOpenPerson={setPersonUid} />
         )}
 
         {activeTab === 'attention' && (
@@ -808,7 +833,11 @@ export function AdminWorkspace({
                   <tbody className="divide-y divide-slate-200">
                     {employees.map((emp) => (
                       <tr key={emp.uid}>
-                        <td className="py-2.5 pr-3 font-semibold text-[#000000]">{emp.fullName}</td>
+                        <td className="py-2.5 pr-3 font-semibold text-[#000000]">
+                          <button type="button" onClick={() => setPersonUid(emp.uid)} className="text-left text-[#035EA1] hover:underline">
+                            {displayName(emp, control.staff)}
+                          </button>
+                        </td>
                         <td className="py-2.5 pr-3 font-mono text-slate-600">{emp.email}</td>
                         <td className="py-2.5 pr-3">
                           <select
@@ -853,14 +882,8 @@ export function AdminWorkspace({
                             value={emp.role}
                             onChange={(e) => {
                               setActionError(null);
-                              void updateEmployeeConfig(emp.uid, {
-                                fullName: emp.fullName,
-                                personCategory: emp.personCategory,
-                                role: e.target.value as UserRole,
-                                recordingRegimeId: emp.recordingRegimeId,
-                                department: emp.department,
-                                active: emp.active,
-                              })
+                              // S05: role changes go through the Worker and are logged (DL-024).
+                              void runPersonAction(emp.uid, 'role', e.target.value as UserRole)
                                 .then(() => onRefresh())
                                 .catch((err) => {
                                   setActionError(
@@ -912,12 +935,14 @@ export function AdminWorkspace({
                           </select>
                         </td>
                         <td className="py-2.5">
-                          {emp.active ? (
+                          {emp.archived ? (
+                            <span className="text-slate-500">Arhiviran</span>
+                          ) : emp.active ? (
                             <span className="inline-flex items-center gap-1 text-[#035EA1] font-semibold">
                               <CheckCircle2 className="h-3.5 w-3.5 text-[#08ABE6]" /> Aktivan
                             </span>
                           ) : (
-                            <span className="text-slate-500">Neaktivan</span>
+                            <span className="text-[#E8262C] font-semibold">Blokiran</span>
                           )}
                         </td>
                       </tr>
@@ -1100,6 +1125,24 @@ export function AdminWorkspace({
           </div>
         )}
       </div>
+
+      {person && (
+        <PersonCard
+          employee={person}
+          currentUser={currentUser}
+          readOnly={isReadOnlyManagement}
+          regimes={regimes}
+          control={control}
+          qrEvents={qrEvents}
+          dailyRecords={dailyRecords}
+          rejectedAttempts={rejectedAttempts}
+          correctionRequests={correctionRequests}
+          monthlyDeliveries={monthlyDeliveries}
+          onResolveRequest={(req, st) => handleResolveRequest(req, st)}
+          onClose={() => setPersonUid(null)}
+          onChanged={onRefresh}
+        />
+      )}
 
       {editingTarget && (
         <DailyRecordEditorModal

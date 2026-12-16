@@ -20,12 +20,12 @@ export function daysOfMonth(monthKey: string, todayKey: string): string[] {
   return out;
 }
 
-/** All checks of DL-019/020/022 for each day of the month, using calendar + timetable. */
-export function computeMonthAnomalies(
+/** All checks of DL-019/020/022/024 for each given day, using calendar + timetable. */
+export function computeAnomaliesForDays(
   data: MonthData,
   employees: EmployeeProfile[],
   regimes: RecordingRegime[],
-  monthKey: string,
+  days: string[],
   todayKey: string,
   sources: ControlSources,
 ): Anomaly[] {
@@ -36,15 +36,36 @@ export function computeMonthAnomalies(
     active: e.active,
     requiresQr: requiresQr.get(e.recordingRegimeId) ?? true,
   }));
-  return daysOfMonth(monthKey, todayKey).flatMap((dateKey) =>
-    detectDayAnomalies({
-      dateKey,
-      employees: people,
-      events: data.events.filter((e) => e.dateKey === dateKey),
-      rejected: data.rejected.filter((r) => r.dateKey === dateKey),
-      records: data.records.filter((r) => r.dateKey === dateKey),
-      dayOver: dateKey < todayKey,
-      ...dayControl(dateKey, employees, sources),
-    }),
-  );
+  const by = <T extends { dateKey?: string }>(list: T[]) => {
+    const m = new Map<string, T[]>();
+    for (const x of list) if (x.dateKey) m.set(x.dateKey, [...(m.get(x.dateKey) ?? []), x]);
+    return m;
+  };
+  const ev = by(data.events);
+  const rej = by(data.rejected);
+  const rec = by(data.records);
+  return days
+    .filter((d) => d <= todayKey)
+    .flatMap((dateKey) =>
+      detectDayAnomalies({
+        dateKey,
+        employees: people,
+        events: ev.get(dateKey) ?? [],
+        rejected: rej.get(dateKey) ?? [],
+        records: rec.get(dateKey) ?? [],
+        dayOver: dateKey < todayKey,
+        ...dayControl(dateKey, employees, sources),
+      }),
+    );
+}
+
+export function computeMonthAnomalies(
+  data: MonthData,
+  employees: EmployeeProfile[],
+  regimes: RecordingRegime[],
+  monthKey: string,
+  todayKey: string,
+  sources: ControlSources,
+): Anomaly[] {
+  return computeAnomaliesForDays(data, employees, regimes, daysOfMonth(monthKey, todayKey), todayKey, sources);
 }

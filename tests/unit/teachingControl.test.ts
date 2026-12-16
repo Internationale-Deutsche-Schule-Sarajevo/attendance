@@ -219,3 +219,61 @@ describe('pre-school calendar (Director 2026-12-16)', () => {
     expect(off('2026-12-23', 'p1')).toBe(true);
   });
 });
+
+describe('working hours of other staff (Director 2026-12-16)', () => {
+  const employees = [
+    { uid: 'w1', fullName: 'w1', email: 'pola.radnog@idss.ba', personCategory: 'ADMINISTRATIVNO_OSOBLJE', recordingRegimeId: 'r-fixed' },
+    { uid: 'w2', fullName: 'w2', email: 'redovno@idss.ba', personCategory: 'ADMINISTRATIVNO_OSOBLJE', recordingRegimeId: 'r-fixed' },
+    { uid: 't1', fullName: 't1', email: 'ana.testic@idss.ba', personCategory: 'NASTAVNO_OSOBLJE', recordingRegimeId: 'r-fixed' },
+  ];
+  const src = {
+    calendar: SCHOOL_CALENDAR_2026_27,
+    timetables: [version],
+    links: [{ name: 'Ana Testić', email: 'ana.testic@idss.ba' }],
+    staff: [
+      { fullName: 'Pola Radnog', email: 'pola.radnog@idss.ba', group: 'PRATECE' as const, workStart: '12:00', workEnd: '16:00' },
+      { fullName: 'Redovno Radi', email: 'redovno@idss.ba', group: 'PRATECE' as const },
+      { fullName: 'Ana Testić', email: 'ana.testic@idss.ba', group: 'NASTAVNIK' as const },
+    ],
+    fixedRegimes: new Set(['r-fixed']),
+  };
+  const run = (uid: string, events: Array<[string, string]>) =>
+    detectDayAnomalies({
+      dateKey: '2026-12-14',
+      employees: employees.map((e) => ({ uid: e.uid, fullName: e.fullName, active: true, requiresQr: true })),
+      events: events.map(([t, type]) => ({ employeeId: uid, eventType: type as 'DOLAZAK', serverTimestampIso: iso('2026-12-14', t) })),
+      rejected: [],
+      records: [],
+      dayOver: true,
+      ...dayControl('2026-12-14', employees, src),
+    }).filter((a) => a.employeeId === uid);
+
+  it('own hours from the directory, else 08:00–16:00; teachers are not on staff hours', () => {
+    const c = dayControl('2026-12-14', employees, src);
+    expect(c.workStartBy?.get('w1')).toBe('12:00');
+    expect(c.workEndBy?.get('w1')).toBe('16:00');
+    expect(c.workStartBy?.get('w2')).toBe('08:00');
+    expect(c.workEndBy?.get('w2')).toBe('16:00');
+    expect(c.workStartBy?.has('t1')).toBe(false);
+  });
+  it('12:00 start: arrival 11:55 on time, 12:10 → 10 min late', () => {
+    expect(run('w1', [['11:55', 'DOLAZAK'], ['16:00', 'IZLAZAK']]).map((a) => a.code)).toEqual([]);
+    expect(run('w1', [['12:10', 'DOLAZAK'], ['16:00', 'IZLAZAK']]).find((a) => a.code === 'KASNI_DOLAZAK')?.detail).toContain('kašnjenje 10 min');
+  });
+  it('leaving 15:30 instead of 16:00 → early departure 30 min', () => {
+    const a = run('w2', [['07:58', 'DOLAZAK'], ['15:30', 'IZLAZAK']]);
+    expect(a.map((x) => x.code)).toEqual(['RANIJI_ODLAZAK']);
+    expect(a[0].detail).toContain('30 min ranije');
+  });
+  it('teacher leaving after the last lesson is not an early departure', () => {
+    expect(run('t1', [['07:55', 'DOLAZAK'], ['13:00', 'IZLAZAK']]).some((x) => x.code === 'RANIJI_ODLAZAK')).toBe(false);
+  });
+  it('directory line may carry own hours: "Ime\\te-mail\\t12:00-16:00"', () => {
+    const r = parseStaffList('Pola Radnog\tpola.radnog@idss.ba\t12:00-16:00\nRedovno Radi\tredovno@idss.ba\nLoše Vrijeme\tlose@idss.ba\t16:00-12:00', 'PRATECE');
+    expect(r.entries).toEqual([
+      { fullName: 'Pola Radnog', email: 'pola.radnog@idss.ba', group: 'PRATECE', workStart: '12:00', workEnd: '16:00' },
+      { fullName: 'Redovno Radi', email: 'redovno@idss.ba', group: 'PRATECE' },
+    ]);
+    expect(r.invalid).toEqual([{ line: 'Loše Vrijeme\tlose@idss.ba\t16:00-12:00', reason: 'radno vrijeme nije u obliku 08:00-16:00' }]);
+  });
+});

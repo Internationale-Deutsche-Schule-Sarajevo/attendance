@@ -47,6 +47,7 @@ import type {
   RecordingRegime,
 } from '../../types';
 import { QrScannerModal } from './QrScannerModal';
+import { EmployeePushPanel, MyStatistics } from './MyStatistics';
 
 interface CorrectionFormValues {
   dateKey: string;
@@ -474,6 +475,7 @@ export function EmployeeWorkspace({
                     <div>
                       <p className="text-sm font-bold text-[#000000]">
                         Mjesec: {del.monthKey} · {DELIVERY_METHOD_LABELS[del.deliveryMethod]}
+                        {(del.revision ?? 1) > 1 && <span className="ml-1 rounded bg-[#FFCB29] px-1.5 py-0.5 text-[11px]">ispravljena verzija {del.revision}</span>}
                       </p>
                       <p className="mt-1 text-xs text-slate-600 tabular-nums">
                         Datum uručenja: {del.deliveryDate || 'Nije upisano'} · Status:{' '}
@@ -504,6 +506,9 @@ export function EmployeeWorkspace({
               </div>
             )}
           </section>
+
+          <EmployeePushPanel uid={employee.uid} />
+          <MyStatistics events={qrEvents.filter((e) => e.employeeId === employee.uid)} />
         </div>
       )}
 

@@ -303,3 +303,33 @@ the Director supplied names and `@idss.ba` e-mails of all staff.
 Firestore `settings/teacher_links`, edited by the admin only. Calendar group comes from the
 directory; timetable links point to e-mails, so they work before a person signs up. A manual
 link marks a replacement. Personal names and e-mails never go into the repository (public, DL-013).
+
+## DL-024 — Admin centre, deleting, statistics access, monthly report (2026-12-16)
+**Status:** ACCEPTED ("Odobravam S05", proposed answers accepted)
+1. Work-time records are never deleted; mistakes are corrected with an audit trail. "Delete a
+   person" = block + archive (records kept). Real deletion only of a profile with no records.
+2. Statistics: admin all; management read-only; employees only their own figures.
+3. Staff without lessons on a fixed regime are late when they arrive after the school's work
+   start (default 08:00, set by the admin) by 1 minute or more.
+4. Monthly report: in the app + push, and an e-mail sent by a Google Apps Script under the
+   school's own Google account (Director: "Google skripta OK"; one-time set-up by the Director,
+   free). The Worker calls the script with a shared secret; the employee's confirmation in the
+   app is the delivery evidence.
+5. Report sent as records stand on the first working day; a later correction produces a new
+   revision automatically, the first stays on record.
+**How:** person actions that need the server (sign out all devices, delete, block, role, archive)
+go through the QR Worker with the service account and are logged in `admin_actions`; the
+monthly report is created by the Worker's 07:00 run. Cost 0.
+
+## DL-025 — Working hours of other staff; teachers free after the last lesson (2026-12-16)
+**Status:** ACCEPTED (Director's messages of 2026-12-16)
+1. Other staff work 08:00–16:00 unless the directory gives a person own hours. Two people have
+   own hours; their names live only in Firestore (`settings/teacher_links.staff[].workStart /
+   workEnd`), entered by the Director as a third column ("12:00-16:00") in "Spisak zaposlenih".
+2. Arriving after the start → "Kasni dolazak na posao"; leaving before the end → "Odlazak prije
+   kraja radnog vremena" (staff only, checked once the day is over).
+3. "Nastavnik kada završi svoj posljednji čas slobodan je da ide kući": teachers (and educators)
+   have no 8-hour presence norm. Their leaving is checked only against the end of their own last
+   lesson (existing S04 check); the statistics norm column counts other staff only.
+**How:** `dayControl` returns `workStartBy` / `workEndBy` per person; school default in
+`settings/work_rules` (`staffStartTime`, `staffEndTime`), editable on the "Danas" board. Cost 0.
