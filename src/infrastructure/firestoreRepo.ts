@@ -614,3 +614,96 @@ export async function seedSyntheticTestDataset(adminUser: EmployeeProfile): Prom
   await batch.commit();
   return 10;
 }
+
+// ---------------------------------------------------------------------------
+// S03 (DL-019): month data for "Zahtijeva pažnju", non-working days, month lock.
+// ---------------------------------------------------------------------------
+
+function monthRange(monthKey: string): [string, string] {
+  return [`${monthKey}-01`, `${monthKey}-31`];
+}
+
+export async function fetchMonthAttendance(monthKey: string): Promise<{
+  records: DailyRecord[];
+  events: QrEventRecord[];
+  rejected: QrRejectedAttempt[];
+}> {
+  const [from, to] = monthRange(monthKey);
+  try {
+    const byMonth = (name: string) =>
+      getDocs(query(collection(db, name), where('dateKey', '>=', from), where('dateKey', '<=', to), limit(5000)));
+    const [rec, ev, rej] = await Promise.all([
+      byMonth('daily_records'),
+      byMonth('qr_events'),
+      byMonth('qr_rejected_attempts'),
+    ]);
+    return {
+      records: rec.docs.map((d) => d.data() as DailyRecord),
+      events: ev.docs.map((d) => d.data() as QrEventRecord),
+      rejected: rej.docs.map((d) => d.data() as QrRejectedAttempt),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'daily_records');
+  }
+}
+
+export async function fetchNonWorkingDays(): Promise<string[]> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'calendar'));
+    const list = snap.exists() ? (snap.data().nonWorkingDays as unknown) : [];
+    return Array.isArray(list) ? list.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, 'settings/calendar');
+  }
+}
+
+export async function saveNonWorkingDays(days: string[], adminUid: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'calendar'), {
+      nonWorkingDays: [...new Set(days)].sort().slice(-400),
+      updatedAt: serverTimestamp(),
+      updatedBy: adminUid,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'settings/calendar');
+  }
+}
+
+/** Sets VERIFICIRANO on the given records, each with an audit entry; batches of 200 records. */
+export async function lockMonthRecords(records: DailyRecord[], admin: EmployeeProfile, monthKey: string): Promise<number> {
+  let done = 0;
+  try {
+    for (let i = 0; i < records.length; i += 200) {
+      const batch = writeBatch(db);
+      for (const r of records.slice(i, i + 200)) {
+        batch.update(doc(db, 'daily_records', r.recordId), {
+          verificationStatus: 'VERIFICIRANO',
+          updatedAt: serverTimestamp(),
+        });
+        const corrId = `lock-${Date.now().toString(36)}-${r.recordId}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 140);
+        const audit: AuditCorrection = {
+          correctionId: corrId,
+          targetType: 'DAILY_RECORD',
+          targetId: r.recordId,
+          employeeId: r.employeeId,
+          employeeName: r.employeeName,
+          dateKey: r.dateKey,
+          fieldChanged: 'verificationStatus',
+          previousValue: r.verificationStatus,
+          newValue: 'VERIFICIRANO',
+          reason: `Zaključavanje mjeseca ${monthKey} (kompletan dan bez otvorenih problema)`,
+          correctedBy: admin.uid,
+          correctedByName: admin.fullName,
+          approvalStatus: 'PRIMIJENJENO',
+          serverTimestamp: serverTimestamp(),
+        };
+        batch.set(doc(db, 'audit_corrections', corrId), audit);
+      }
+      await batch.commit();
+      done += Math.min(200, records.length - i);
+    }
+    return done;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'daily_records');
+  }
+}

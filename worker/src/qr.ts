@@ -338,6 +338,8 @@ async function logRejection(
           qrTokenRef: tokenRef.slice(0, 128),
           deviceRef: deviceRef.slice(0, 120),
           attemptedAt: SERVER_TIME,
+          // S03 (DL-020): lets the daily check count rejected scans per person and day.
+          dateKey: sarajevoParts(ctx.now()).dateKey,
         },
       },
     ])

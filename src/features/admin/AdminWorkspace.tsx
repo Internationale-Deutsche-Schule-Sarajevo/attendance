@@ -55,6 +55,7 @@ import type {
 } from '../../types';
 import { PrintableReportCenter } from '../reports/PrintableReportCenter';
 import { DailyRecordEditorModal } from './DailyRecordEditorModal';
+import { AttentionCenter } from './AttentionCenter';
 import { KioskQrScreen } from './KioskQrScreen';
 
 interface AdminWorkspaceProps {
@@ -72,6 +73,7 @@ interface AdminWorkspaceProps {
 
 type AdminTab =
   | 'dashboard'
+  | 'attention'
   | 'kiosk'
   | 'daily'
   | 'reports'
@@ -250,6 +252,7 @@ export function AdminWorkspace({
 
   const navItems: Array<{ key: AdminTab; label: string; icon: ReactNode; count?: number }> = [
     { key: 'dashboard', label: 'Pregled ustanove', icon: <LayoutDashboard className="h-4 w-4 shrink-0" /> },
+    { key: 'attention', label: 'Zahtijeva pažnju', icon: <AlertTriangle className="h-4 w-4 shrink-0" /> },
     { key: 'kiosk', label: 'Kiosk QR ekran', icon: <QrCode className="h-4 w-4 shrink-0" /> },
     {
       key: 'daily',
@@ -498,6 +501,17 @@ export function AdminWorkspace({
               )}
             </section>
           </div>
+        )}
+
+        {activeTab === 'attention' && (
+          <AttentionCenter
+            currentUser={currentUser}
+            employees={employees}
+            regimes={regimes}
+            readOnly={isReadOnlyManagement}
+            onOpenDay={(employee, record, dateKey) => setEditingTarget({ employee, record, dateKey })}
+            onChanged={onRefresh}
+          />
         )}
 
         {activeTab === 'kiosk' && <KioskQrScreen />}

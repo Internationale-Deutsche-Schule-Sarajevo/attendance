@@ -309,6 +309,35 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
 
+    // S03 (DL-019/020): non-working days (public holidays, school breaks) for the daily checks.
+    match /settings/calendar {
+      allow get: if isActiveAccount();
+      allow list, delete: if false;
+      allow create, update: if isAdmin()
+        && incoming().keys().hasOnly(['nonWorkingDays', 'updatedAt', 'updatedBy'])
+        && incoming().keys().hasAll(['nonWorkingDays', 'updatedAt', 'updatedBy'])
+        && incoming().nonWorkingDays is list
+        && incoming().nonWorkingDays.size() <= 400
+        && incoming().updatedAt == request.time
+        && incoming().updatedBy == request.auth.uid;
+    }
+
+    // S03 (DL-020): web-push device tokens; only active admins receive the daily check.
+    match /push_tokens/{tokenId} {
+      allow get: if isValidId(tokenId) && isActiveAccount() && existing().uid == request.auth.uid;
+      allow list, update: if false;
+      allow create: if isValidId(tokenId)
+        && isAdmin()
+        && incoming().keys().hasOnly(['tokenId', 'uid', 'token', 'deviceRef', 'createdAt'])
+        && incoming().keys().hasAll(['tokenId', 'uid', 'token', 'deviceRef', 'createdAt'])
+        && incoming().tokenId == tokenId
+        && incoming().uid == request.auth.uid
+        && incoming().token is string && incoming().token.size() >= 20 && incoming().token.size() <= 4096
+        && incoming().deviceRef is string && incoming().deviceRef.size() <= 120
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(tokenId) && isActiveAccount() && existing().uid == request.auth.uid;
+    }
+
     // Employees (PII isolated: owner or admin/management only)
     match /employees/{employeeId} {
       allow get: if isValidId(employeeId) && (isOwner(employeeId) || isAdmin() || isManagement());

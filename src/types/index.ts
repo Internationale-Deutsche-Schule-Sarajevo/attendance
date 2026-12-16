@@ -127,6 +127,8 @@ export interface QrRejectedAttempt {
   qrTokenRef: string;
   deviceRef: string;
   attemptedAt?: unknown;
+  /** Sarajevo day of the attempt (written by the QR server since S03). */
+  dateKey?: string;
 }
 
 export interface DailyRecord {
