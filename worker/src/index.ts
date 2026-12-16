@@ -6,13 +6,14 @@
  *          POST /api/qr/validate          (active @idss.ba employee)
  *          POST /api/push/test            (active admin: test push to own devices, S03)
  *          POST /api/push/correction      (author of a fresh correction request → push to admins)
+ *          POST /api/mail/test            (active admin: test e-mail to own address — S05)
  *          POST /api/admin/person         (active admin: block, role, archive, sign out, delete — S05)
  * Cron:    daily check at 18:00 Sarajevo → push to admins (S03, DL-020)
  * Every QR route: authentication (Firebase ID token) → authorisation (profile in the
  * transaction / issue check) → Zod validation (inside `validateScan`). CORS is an allowlist.
  */
 import { personAction, sessionRevoked } from './admin';
-import { appsScriptMailer, runMonthlyJob, type MailSender } from './monthly';
+import { appsScriptMailer, runMonthlyJob, sendTestMail, type MailSender } from './monthly';
 import { AuthError, JwksCache, ServiceAccountTokenSource, verifyFirebaseIdToken } from './auth';
 import { Firestore } from './firestore';
 import { fcmSender, notifyCorrectionRequest, runDailyCheck, sendTestPush, type PushSender } from './push';
@@ -93,6 +94,7 @@ export interface HandleOptions {
   now?: () => Date;
   /** Replaces Firebase Cloud Messaging (tests). */
   send?: PushSender;
+  mail?: MailSender;
 }
 
 /** Handles one request (exported for tests). */
@@ -113,7 +115,8 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
   const isPushTest = url.pathname === '/api/push/test' && request.method === 'POST';
   const isPushCorrection = url.pathname === '/api/push/correction' && request.method === 'POST';
   const isPerson = url.pathname === '/api/admin/person' && request.method === 'POST';
-  if (!isToken && !isValidate && !isPushTest && !isPushCorrection && !isPerson) return json({ error: 'Nije pronađeno.' }, 404, cors);
+  const isMailTest = url.pathname === '/api/mail/test' && request.method === 'POST';
+  if (!isToken && !isValidate && !isPushTest && !isPushCorrection && !isPerson && !isMailTest) return json({ error: 'Nije pronađeno.' }, 404, cors);
 
   try {
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
@@ -123,6 +126,11 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
     // S05 (DL-024): a session older than the admin's "sign out all devices" is refused everywhere.
     if (sessionRevoked(await ctx.db.get(`employees/${user.uid}`), user.authTime)) {
       throw new AuthError('Odjavljeni ste sa svih uređaja. Prijavite se ponovo.', 401);
+    }
+    if (isMailTest) {
+      const mail = opts.mail ?? (env.MAIL_SCRIPT_URL && env.MAIL_SCRIPT_SECRET ? appsScriptMailer(env.MAIL_SCRIPT_URL, env.MAIL_SCRIPT_SECRET) : undefined);
+      const r = await sendTestMail({ db: ctx.db, now, mail }, user.uid, env.APP_ORIGIN);
+      return json(r.body, r.status, cors);
     }
     if (isPerson) {
       let payload: unknown = null;

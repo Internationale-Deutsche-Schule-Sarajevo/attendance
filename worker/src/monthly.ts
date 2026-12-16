@@ -281,3 +281,37 @@ export async function runMonthlyJob(ctx: MonthlyContext, opts: { force?: boolean
   }
   return result;
 }
+
+/** "Pošalji probni e-mail" (S05): an active admin, to own @idss.ba address only, once a minute. */
+export async function sendTestMail(
+  ctx: { db: Firestore; now: () => Date; mail?: MailSender },
+  uid: string,
+  appUrl = 'https://attendance-a35ad.web.app',
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const me = await ctx.db.get(`employees/${uid}`);
+  if (!me || me.role !== 'admin' || me.active !== true) {
+    return { status: 403, body: { error: 'Probni e-mail može poslati samo aktivan administrator.' } };
+  }
+  if (!ctx.mail) return { status: 409, body: { error: 'E-mail još nije podešen na serveru.' } };
+  const email = String(me.email ?? '').toLowerCase();
+  const minute = ctx.now().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+  try {
+    await ctx.db.commit([{ docPath: `push_log/mailtest-${uid}-${minute}`, mode: 'create', data: { kind: 'MAIL_TEST', uid, sentAt: ctx.now() } }]);
+  } catch {
+    return { status: 429, body: { error: 'Probni e-mail je upravo poslan. Pokušajte za minutu.' } };
+  }
+  const month = previousMonthKey(sarajevoParts(ctx.now()).dateKey);
+  const sample: PersonMonth = {
+    name: String(me.fullName ?? email),
+    summary: [
+      ['Radnih dana', '—'],
+      ['Evidentirano vrijeme', '—'],
+    ],
+    days: [['—', '—', '—', '—']],
+  };
+  const m = reportMail(email, month, sample, `${appUrl}${REPORT_LINK}`, 1, false);
+  const ok = await ctx.mail({ ...m, subject: `IDSS Attendance: PROBNI e-mail (${monthLabel(month)})` }).catch(() => false);
+  return ok
+    ? { status: 200, body: { ok: true, to: email } }
+    : { status: 502, body: { error: 'Skripta za e-mail nije prihvatila poruku. Provjerite postavke skripte.' } };
+}

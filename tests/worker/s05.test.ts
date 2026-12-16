@@ -150,3 +150,20 @@ describe('automatic monthly report', () => {
     expect((await scheduledMonthly(env, { now, send, mail })).revised).toBe(0);
   });
 });
+
+describe('POST /api/mail/test', () => {
+  it('active admin gets a test e-mail on own address, once a minute; others refused', async () => {
+    const r = await call('POST', '/api/mail/test', { token: await idToken('admin1'), mail });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ok: true, to: 'admin1@idss.ba' });
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe('admin1@idss.ba');
+    expect(mails[0].subject).toContain('PROBNI');
+    expect((await call('POST', '/api/mail/test', { token: await idToken('admin1'), mail })).status).toBe(429);
+    expect((await call('POST', '/api/mail/test', { token: await idToken('empA'), mail })).status).toBe(403);
+    expect(mails).toHaveLength(1);
+  });
+  it('mail not set up → 409', async () => {
+    expect((await call('POST', '/api/mail/test', { token: await idToken('admin1') })).status).toBe(409);
+  });
+});
