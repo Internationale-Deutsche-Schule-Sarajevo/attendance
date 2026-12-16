@@ -58,9 +58,15 @@
 }
 
 @media print {
+  /* S03: reports print on A4 landscape with every column visible (Director's PDF, 2026-12-16). */
   @page {
-    size: A4 portrait;
-    margin: 12mm;
+    size: A4 landscape;
+    margin: 10mm;
+    @bottom-right {
+      content: 'Stranica ' counter(page) ' od ' counter(pages);
+      font-size: 8pt;
+      color: #000000;
+    }
   }
   html,
   body,
@@ -69,6 +75,22 @@
     color: #000000 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  /* Only the report prints: every ancestor becomes a plain white box, everything beside it hides. */
+  *:has(.print-page) {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    width: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    min-height: 0 !important;
+  }
+  *:has(.print-page) > *:not(:has(.print-page)):not(.print-page) {
+    display: none !important;
   }
   .no-print {
     display: none !important;
@@ -79,12 +101,34 @@
   .print-page {
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
     max-width: none !important;
+    overflow: visible !important;
   }
-  .print-break-inside-avoid {
+  .print-page .print-body {
+    padding: 0 !important;
+  }
+  .print-table-wrap {
+    overflow: visible !important;
+  }
+  .print-table-wrap table {
+    width: 100% !important;
+    table-layout: auto;
+    font-size: 8pt !important;
+  }
+  .print-table-wrap th,
+  .print-table-wrap td {
+    padding: 2pt 3pt !important;
+    overflow-wrap: anywhere;
+  }
+  .print-table-wrap thead {
+    display: table-header-group;
+  }
+  .print-break-inside-avoid,
+  .print-table-wrap tr {
     break-inside: avoid;
   }
 }

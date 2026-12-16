@@ -430,7 +430,7 @@ export function PrintableReportCenter({
       {/* Print-Ready A4 Document Preview */}
       <article className="print-page w-full rounded-xl border border-slate-300 bg-white overflow-hidden shadow-sm">
         <IdssAccentStripe />
-        <div className="p-6 sm:p-8">
+        <div className="print-body p-6 sm:p-8">
         <header className="border-b-2 border-[#000000] pb-4 flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-wrap items-start gap-4">
             <IdssLogo className="h-11 w-auto shrink-0" />
@@ -453,7 +453,7 @@ export function PrintableReportCenter({
           <span className="font-mono">03_DNEVNA_EVIDENCIJA</span>
         </p>
 
-        <div className="mt-4 overflow-x-auto">
+        <div className="print-table-wrap mt-4 overflow-x-auto">
           {reportData.rows.length === 0 ? (
             <div className="rounded-lg border border-slate-200 p-6 text-center text-sm text-slate-500">
               Nema evidentiranih zapisa za odabrani filter izvještaja.
@@ -496,9 +496,8 @@ export function PrintableReportCenter({
           <div>
             <p className="font-semibold text-[#000000]">Napomena o pravnoj verifikaciji obrasca:</p>
             <p className="mt-1 text-[11px] text-slate-500 leading-relaxed">
-              NEEDS HUMAN VERIFICATION: Konačni grafički raspored štampanog obrasca za inspekcijski
-              nadzor potvrđuje pravna služba poslodavca prema radnoj svesci{' '}
-              <span className="font-mono">IDSS_Attendance_USTAV_regulatorni_XLSX_v2.xlsx</span>.
+              Konačni izgled obrasca za inspekcijski nadzor potvrđuje pravna služba poslodavca
+              (radna sveska IDSS_Attendance_USTAV_regulatorni_XLSX_v2.xlsx).
             </p>
           </div>
         </footer>
