@@ -4,11 +4,14 @@
  * Routes:  GET  /api/health
  *          GET  /api/qr/token?kioskId=…   (active admin / management)
  *          POST /api/qr/validate          (active @idss.ba employee)
+ *          POST /api/push/test            (active admin: test push to own devices, S03)
+ * Cron:    daily check at 18:00 Sarajevo → push to admins (S03, DL-020)
  * Every QR route: authentication (Firebase ID token) → authorisation (profile in the
  * transaction / issue check) → Zod validation (inside `validateScan`). CORS is an allowlist.
  */
 import { AuthError, JwksCache, ServiceAccountTokenSource, verifyFirebaseIdToken } from './auth';
 import { Firestore } from './firestore';
+import { fcmSender, runDailyCheck, sendTestPush, type PushSender } from './push';
 import { issueKioskToken, sarajevoParts, validateScan, type QrContext } from './qr';
 
 export interface Env {
@@ -20,6 +23,8 @@ export interface Env {
   QR_HMAC_SECRET: string;
   /** Secret: service-account key JSON (production). */
   GCP_SERVICE_ACCOUNT_JSON?: string;
+  /** App address opened from a push notification. */
+  APP_ORIGIN?: string;
   /** Local development / tests only: Firestore emulator host, e.g. 127.0.0.1:8080. */
   FIRESTORE_EMULATOR_HOST?: string;
 }
@@ -45,15 +50,23 @@ function json(body: unknown, status: number, headers: Record<string, string>): R
   return new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
 }
 
+function accessTokenGetter(env: Env): (() => Promise<string>) | undefined {
+  if (env.FIRESTORE_EMULATOR_HOST) return undefined;
+  if (!env.GCP_SERVICE_ACCOUNT_JSON) throw new Error('GCP_SERVICE_ACCOUNT_JSON missing');
+  tokenSource ??= new ServiceAccountTokenSource(env.GCP_SERVICE_ACCOUNT_JSON);
+  const source = tokenSource;
+  return () => source.getAccessToken();
+}
+
+function pushSender(env: Env): PushSender {
+  const get = accessTokenGetter(env);
+  if (!get) throw new Error('Push needs the service account (no emulator sender configured)');
+  return fcmSender(env.FIREBASE_PROJECT_ID, get, env.APP_ORIGIN ?? 'https://attendance-a35ad.web.app');
+}
+
 function buildContext(env: Env, now: () => Date): QrContext {
   if (!env.QR_HMAC_SECRET || env.QR_HMAC_SECRET.length < 32) throw new Error('QR_HMAC_SECRET missing or too short');
-  let getAccessToken: (() => Promise<string>) | undefined;
-  if (!env.FIRESTORE_EMULATOR_HOST) {
-    if (!env.GCP_SERVICE_ACCOUNT_JSON) throw new Error('GCP_SERVICE_ACCOUNT_JSON missing');
-    tokenSource ??= new ServiceAccountTokenSource(env.GCP_SERVICE_ACCOUNT_JSON);
-    const source = tokenSource;
-    getAccessToken = () => source.getAccessToken();
-  }
+  const getAccessToken = accessTokenGetter(env);
   return {
     db: new Firestore({
       projectId: env.FIREBASE_PROJECT_ID,
@@ -70,6 +83,8 @@ function buildContext(env: Env, now: () => Date): QrContext {
 export interface HandleOptions {
   jwks?: JwksCache;
   now?: () => Date;
+  /** Replaces Firebase Cloud Messaging (tests). */
+  send?: PushSender;
 }
 
 /** Handles one request (exported for tests). */
@@ -87,7 +102,8 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
 
   const isToken = url.pathname === '/api/qr/token' && request.method === 'GET';
   const isValidate = url.pathname === '/api/qr/validate' && request.method === 'POST';
-  if (!isToken && !isValidate) return json({ error: 'Nije pronađeno.' }, 404, cors);
+  const isPushTest = url.pathname === '/api/push/test' && request.method === 'POST';
+  if (!isToken && !isValidate && !isPushTest) return json({ error: 'Nije pronađeno.' }, 404, cors);
 
   try {
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
@@ -95,6 +111,10 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
     const user = await verifyFirebaseIdToken(bearer, env.FIREBASE_PROJECT_ID, opts.jwks ?? jwks, now().getTime());
     const ctx = buildContext(env, now);
 
+    if (isPushTest) {
+      const r = await sendTestPush({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, user.uid);
+      return json(r.body, r.status, cors);
+    }
     if (isToken) {
       const r = await issueKioskToken(ctx, user.uid, url.searchParams.get('kioskId'));
       return json(r.body, r.status, cors);
@@ -114,8 +134,22 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
   }
 }
 
+/** Cron entry (exported for tests). */
+export async function scheduledCheck(env: Env, opts: { now?: () => Date; send?: PushSender; force?: boolean } = {}) {
+  const now = opts.now ?? (() => new Date());
+  const ctx = buildContext(env, now);
+  return runDailyCheck({ db: ctx.db, now, send: opts.send ?? pushSender(env) }, { force: opts.force });
+}
+
 export default {
   fetch(request: Request, env: Env): Promise<Response> {
     return handle(request, env);
+  },
+  async scheduled(_event: unknown, env: Env, execCtx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    execCtx.waitUntil(
+      scheduledCheck(env)
+        .then((r) => console.log('daily-check', JSON.stringify(r)))
+        .catch((err) => console.error('daily-check failed', err instanceof Error ? err.message : 'unknown')),
+    );
   },
 };

@@ -7,6 +7,7 @@ import { JwksCache } from '../../worker/src/auth';
 import { base64UrlEncode, base64UrlEncodeJson, randomHex } from '../../worker/src/crypto';
 import { Firestore, SERVER_TIME, type Plain } from '../../worker/src/firestore';
 import { handle, type Env } from '../../worker/src/index';
+import type { PushSender } from '../../worker/src/push';
 
 export const PROJECT_ID = 'demo-attendance-worker';
 export const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
@@ -77,7 +78,7 @@ export async function idToken(uid: string, o: TokenOpts = {}): Promise<string> {
 export async function call(
   method: 'GET' | 'POST',
   path: string,
-  opts: { token?: string; body?: unknown; origin?: string } = {},
+  opts: { token?: string; body?: unknown; origin?: string; send?: PushSender } = {},
 ): Promise<{ status: number; body: Record<string, unknown>; headers: Headers }> {
   const headers: Record<string, string> = { Origin: opts.origin ?? ORIGIN };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
@@ -89,7 +90,7 @@ export async function call(
       body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
     }),
     env,
-    { jwks, now },
+    { jwks, now, send: opts.send },
   );
   return { status: res.status, body: (await res.json()) as Record<string, unknown>, headers: res.headers };
 }

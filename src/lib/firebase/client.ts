@@ -16,7 +16,7 @@ const firebaseConfig = {
 };
 const firestoreDatabaseId: string = import.meta.env.VITE_FIREBASE_DATABASE_ID || '(default)';
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 
 export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);

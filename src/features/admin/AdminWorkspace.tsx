@@ -94,7 +94,10 @@ export function AdminWorkspace({
   onRefresh,
 }: AdminWorkspaceProps) {
   const isReadOnlyManagement = currentUser.role === 'management';
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  // A tapped push notification opens /?tab=attention (DL-020).
+  const [activeTab, setActiveTab] = useState<AdminTab>(() =>
+    new URLSearchParams(window.location.search).get('tab') === 'attention' ? 'attention' : 'dashboard',
+  );
   const [selectedDate, setSelectedDate] = useState<string>(getTodaySarajevoDateKey());
   const [editingTarget, setEditingTarget] = useState<{
     employee: EmployeeProfile;

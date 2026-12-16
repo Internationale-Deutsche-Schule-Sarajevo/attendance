@@ -29,7 +29,9 @@ export const QR_TOKEN_TTL_MS = 45_000;
 export const MIN_SCAN_INTERVAL_MS = 10_000;
 const TIMEZONE = 'Europe/Sarajevo';
 const DEFAULT_KIOSK = 'ULAZ_SKOLA_01';
-const MAX_TX_ATTEMPTS = 3;
+const MAX_TX_ATTEMPTS = 5;
+/** Jittered pause before retrying a contended transaction, so two racing scans do not collide again. */
+const retryPause = (attempt: number) => new Promise((r) => setTimeout(r, 40 * attempt + Math.floor(Math.random() * 120)));
 
 export interface QrContext {
   db: Firestore;
@@ -166,6 +168,7 @@ export async function validateScan(ctx: QrContext, uid: string, rawBody: unknown
       // A lost race on the replay record means the same token was used concurrently.
       if (err instanceof FirestoreError && err.code === 'ALREADY_EXISTS') return reject('DUPLI_SKEN', qr.tokenId, deviceRef);
       if (!retryable || attempt === MAX_TX_ATTEMPTS) return reject('MREZNA_GRESKA', qr.tokenId, deviceRef);
+      await retryPause(attempt);
     }
   }
   return reject('MREZNA_GRESKA', qr.tokenId, deviceRef);

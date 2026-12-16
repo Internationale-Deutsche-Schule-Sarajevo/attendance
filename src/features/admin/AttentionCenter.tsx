@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarX, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BellRing, CalendarX, CheckCircle2, Lock, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ANOMALY_LABELS,
@@ -14,6 +14,7 @@ import {
   lockMonthRecords,
   saveNonWorkingDays,
 } from '../../infrastructure/firestoreRepo';
+import { enablePushOnThisDevice, pushPermission, pushSupport, sendTestPush } from '../../lib/push';
 import type { DailyRecord, EmployeeProfile, QrEventRecord, QrRejectedAttempt, RecordingRegime } from '../../types';
 
 interface AttentionCenterProps {
@@ -186,6 +187,8 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
         </p>
       )}
 
+      {!readOnly && <PushPanel uid={currentUser.uid} />}
+
       {/* Month lock */}
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -337,5 +340,109 @@ export function AttentionCenter({ currentUser, employees, regimes, readOnly, onO
         </div>
       </div>
     </section>
+  );
+}
+
+const PUSH_SUPPORT_TEXT: Record<Exclude<ReturnType<typeof pushSupport>, 'SUPPORTED'>, string> = {
+  NEEDS_HOME_SCREEN:
+    'Na iPhoneu obavijesti rade samo iz aplikacije na početnom ekranu: u Safariju dodirnite „Dijeli“ → „Dodaj na početni ekran“, otvorite aplikaciju odatle i vratite se ovdje.',
+  UNSUPPORTED: 'Ovaj preglednik ne podržava obavijesti. Koristite Chrome, Edge, Firefox ili Safari (iOS 16.4+).',
+  INSECURE_PAGE: 'Obavijesti rade samo na službenoj https adresi aplikacije.',
+};
+
+/** DL-020: the admin switches daily notifications on for this device, once. */
+function PushPanel({ uid }: { uid: string }) {
+  const support = pushSupport();
+  const [permission, setPermission] = useState(pushPermission());
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const enable = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await enablePushOnThisDevice(uid);
+      setPermission(pushPermission());
+      setMessage(
+        r === 'ENABLED'
+          ? { ok: true, text: 'Obavijesti su uključene na ovom uređaju.' }
+          : { ok: false, text: 'Obavijesti su odbijene. Dozvolite ih u postavkama preglednika za ovu stranicu, pa pokušajte ponovo.' },
+      );
+    } catch {
+      setMessage({ ok: false, text: 'Uključivanje obavijesti nije uspjelo. Pokušajte ponovo.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const test = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await sendTestPush();
+      setMessage({ ok: r.ok, text: r.message });
+    } catch {
+      setMessage({ ok: false, text: 'Probna obavijest nije poslana. Provjerite internet vezu.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+      <div className="flex items-start gap-2">
+        <BellRing className="h-5 w-5 shrink-0 text-[#035EA1]" />
+        <div>
+          <p className="text-sm font-bold text-[#000000]">Obavijesti na ovom uređaju</p>
+          <p className="text-xs text-slate-600">
+            Svaki dan u 18:00 dobijate obavijest samo ako nešto traži pažnju. Obavijest sadrži broj stavki, bez imena.
+          </p>
+        </div>
+      </div>
+      {support !== 'SUPPORTED' ? (
+        <p className="rounded-lg border border-[#FFCB29] bg-[#FFCB29]/20 p-3 text-xs text-[#000000]">{PUSH_SUPPORT_TEXT[support]}</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {permission !== 'granted' ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void enable()}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#035EA1] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#024b82] disabled:opacity-50 min-h-[44px]"
+            >
+              <BellRing className="h-4 w-4" />
+              Uključi obavijesti
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void enable()}
+                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#000000] hover:bg-slate-50 disabled:opacity-50 min-h-[44px]"
+              >
+                Ponovo poveži ovaj uređaj
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void test()}
+                className="rounded-lg bg-[#035EA1] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#024b82] disabled:opacity-50 min-h-[44px]"
+              >
+                Pošalji probnu obavijest
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {message && (
+        <p
+          role="status"
+          className={`rounded-lg border p-3 text-xs ${message.ok ? 'border-[#08ABE6] bg-[#08ABE6]/10 text-[#000000]' : 'border-[#E8262C]/40 bg-[#E8262C]/5 text-[#E8262C]'}`}
+        >
+          {message.text}
+        </p>
+      )}
+    </div>
   );
 }

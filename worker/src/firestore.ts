@@ -144,17 +144,18 @@ export class Firestore {
   /** Equality query on one collection (optionally inside a transaction). */
   async queryEquals(
     collection: string,
-    filters: Record<string, string>,
+    filters: Record<string, string | boolean>,
     transaction?: string,
+    maxDocs = 200,
   ): Promise<Array<Record<string, unknown>>> {
     const conds = Object.entries(filters).map(([field, value]) => ({
-      fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: { stringValue: value } },
+      fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: toValue(value) },
     }));
-    const where = conds.length === 1 ? conds[0] : { compositeFilter: { op: 'AND', filters: conds } };
+    const where = conds.length === 0 ? undefined : conds.length === 1 ? conds[0] : { compositeFilter: { op: 'AND', filters: conds } };
     const r = (await this.call('/documents:runQuery', {
       method: 'POST',
       body: {
-        structuredQuery: { from: [{ collectionId: collection }], where, limit: 200 },
+        structuredQuery: { from: [{ collectionId: collection }], ...(where ? { where } : {}), limit: maxDocs },
         ...(transaction ? { transaction } : {}),
       },
     })) as Array<{ document?: { fields?: Record<string, FsValue> } }>;
@@ -168,6 +169,15 @@ export class Firestore {
       ...(transaction ? { transaction } : {}),
     };
     await this.call('/documents:commit', { method: 'POST', body });
+  }
+
+  /** Deletes documents (no error when one is already gone). */
+  async deleteDocs(docPaths: string[]): Promise<void> {
+    if (docPaths.length === 0) return;
+    await this.call('/documents:commit', {
+      method: 'POST',
+      body: { writes: docPaths.map((p) => ({ delete: `${this.docsRoot}/${p}` })) },
+    });
   }
 
   /** Releases a transaction that will not be committed. */

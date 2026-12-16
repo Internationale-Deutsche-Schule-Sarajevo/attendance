@@ -114,7 +114,7 @@ interface ServiceAccount {
   token_uri?: string;
 }
 
-/** Service-account OAuth token source (Firestore scope), cached until shortly before expiry. */
+/** Service-account OAuth token source (Firestore + FCM scopes), cached until shortly before expiry. */
 export class ServiceAccountTokenSource {
   private token: string | null = null;
   private expiresAtMs = 0;
@@ -138,7 +138,8 @@ export class ServiceAccountTokenSource {
       { alg: 'RS256', typ: 'JWT' },
       {
         iss: this.sa.client_email,
-        scope: 'https://www.googleapis.com/auth/datastore',
+        // Firestore + Firebase Cloud Messaging (S03, DL-020).
+        scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
         aud: tokenUri,
         iat: nowS,
         exp: nowS + 3600,
