@@ -1,6 +1,6 @@
 # SPRINT 02 — QR trust boundary on the server (zero cost)
 
-**Status:** APPROVED 2026-12-16 ("Odobravam S02") — in progress
+**Status:** DONE 2026-12-16 (approved "Odobravam S02")
 **Roadmap:** `docs/PHASE_B_ROADMAP.md` (mandate item 3) · **Platform:** DL-018
 
 ## Goal
@@ -52,3 +52,24 @@ Hosting go-live and authorized domains (S05), exports (S03), pagination (S04).
   `lint:rules` 0; guard clean; `npm audit` no new high/critical.
 - Live: a valid scan is accepted and written by the server; the same token again → `DUPLI_SKEN`;
   an expired code → `ISTEKAO_QR`; a phone write to `qr_events` → refused.
+
+## Close-out (2026-12-16)
+
+| Acceptance item | Evidence |
+|---|---|
+| Worker tests 100 % | `npm run test:worker` 17/17; mutation checks (VERIFICIRANO guard, replay) each caught |
+| Rules suite 100 %, G2/G3 real tests | `npm run test:rules` 309/309, no `it.fails` left |
+| lint, build, lint:rules, guard | 0 / OK / 0 / clean; CI green incl. worker tests + wrangler dry-run |
+| npm audit | unchanged: 1 high (`xlsx`, S03), 4 moderate — no new |
+| Worker deployed | `idss-attendance-qr.idss-attendance.workers.dev`; secrets only in Cloudflare; SA `qr-worker` = `roles/datastore.user` only (read back) |
+| Rules deployed | 2026-12-16T00:20:32Z, read back identical to `firestore.rules` (Director's go "Objavi pravila") |
+| Live: valid scan written by the server | DOLAZAK 00:13, IZLAZAK 00:14, and after the lockdown POVRATAK 00:24 (UTC) |
+| Live: expired code | `ISTEKAO_QR` logged by the server 00:25:03 UTC |
+| Live: same token again → `DUPLI_SKEN` | not observed live (the reused code had already expired, and expiry is checked first); covered by emulator tests incl. concurrency |
+| Live: phone write to `qr_events` refused | deployed rules identical to the tested file; emulator proves refusal (no real-user session used, M-24) |
+
+**Deferred, logged:**
+- Phone camera scan with the Director's account → S05 (needs hosting; phones cannot reach localhost).
+- App Check → S05 probe (free reCAPTCHA tier plus token check in the Worker); not assumed.
+- Rules warning: unused `isValidQrRejectedAttempt` → remove with the next rules change.
+- Printed daily report cut off at the right edge (Director's PDF, 2026-12-16) → S03.
