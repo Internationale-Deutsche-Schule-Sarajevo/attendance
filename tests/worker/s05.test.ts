@@ -158,7 +158,7 @@ describe('POST /api/mail/test', () => {
     expect(r.body).toMatchObject({ ok: true, to: 'admin1@idss.ba' });
     expect(mails).toHaveLength(1);
     expect(mails[0].to).toBe('admin1@idss.ba');
-    expect(mails[0].subject).toContain('PROBNI');
+    expect(mails[0].subject).toBe('[ATTENDANCE] Probni e-mail (novembar 2026.)');
     expect(mails[0].html + mails[0].text).not.toMatch(/https?:\/\//); // no web links (DL-026)
     expect((await call('POST', '/api/mail/test', { token: await idToken('admin1'), mail })).status).toBe(429);
     expect((await call('POST', '/api/mail/test', { token: await idToken('empA'), mail })).status).toBe(403);

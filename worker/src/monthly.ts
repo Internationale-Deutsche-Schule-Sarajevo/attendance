@@ -73,7 +73,7 @@ export function resendMailer(apiKey: string, from: string): MailSender {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: `IDSS Attendance <${from}>`, to: [m.to], subject: m.subject, text: m.text, html: m.html }),
+      body: JSON.stringify({ from: `IDSS Attendance <${from}>`, to: [m.to], subject: m.subject, html: m.html }), // HTML only, like Chronos
     }).catch(() => null);
     return Boolean(res?.ok);
   };
@@ -121,14 +121,35 @@ export function reportMail(to: string, monthKey: string, p: PersonMonth, _appUrl
     '',
     'IDSS Attendance — automatska poruka.',
   ].join('\n');
-  const html = `<div style="font-family:Arial,sans-serif;color:#000;max-width:640px">
-<p>${esc(intro).replace(/\n/g, '<br>')}</p>
-<table style="border-collapse:collapse;font-size:13px">${p.summary.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0">${esc(k)}</td><td style="font-weight:bold">${esc(v)}</td></tr>`).join('')}</table>
-<table style="border-collapse:collapse;font-size:13px;margin-top:12px"><tr style="border-bottom:2px solid #000"><th align="left" style="padding:4px 10px 4px 0">Datum</th><th align="left" style="padding:4px 10px 4px 0">Dolazak</th><th align="left" style="padding:4px 10px 4px 0">Odlazak</th><th align="left">Ukupno</th></tr>
-${p.days.map((d) => `<tr style="border-bottom:1px solid #ddd">${d.map((c) => `<td style="padding:3px 10px 3px 0">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>
-<p style="margin-top:14px"><strong>Prijem potvrdite u aplikaciji IDSS Attendance (Mjesečni izvještaj).</strong></p>
-<p style="color:#666;font-size:11px">IDSS Attendance — automatska poruka.</p></div>`;
-  return { to, subject: `IDSS Attendance: ${title}`, text, html };
+  // Same structure as the school's Chronos e-mails, which reach @idss.ba mailboxes (DL-026).
+  const cell = 'padding:8px;';
+  const html = `
+    <div style="font-family: sans-serif; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 700px;">
+      <div style="background-color: #035EA1; padding: 15px; border-radius: 8px 8px 0 0; color: white;">
+        <h1 style="margin: 0; font-size: 18px; text-transform: uppercase;">[ATTENDANCE] ${esc(title)}</h1>
+      </div>
+      <div style="padding: 20px; color: #1f2937;">
+        <p>Poštovani/a ${esc(p.name)},</p>
+        <p>u nastavku je ${revision > 1 ? 'ispravljena ' : ''}evidencija Vašeg radnog vremena za ${esc(monthLabel(monthKey))}</p>
+        <div style="background-color: #f8fafc; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #E30613;">
+${p.summary.map(([k, v]) => `          <p style="margin: 0 0 5px 0;"><strong>${esc(k)}:</strong> ${esc(v)}</p>`).join('\n')}
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#f8fafc;text-align:left;">
+              <th style="${cell}">Datum</th>
+              <th style="${cell}">Dolazak</th>
+              <th style="${cell}">Odlazak</th>
+              <th style="${cell}">Ukupno</th>
+            </tr>
+          </thead>
+          <tbody>${p.days.map((d) => `<tr>${d.map((c) => `<td style="${cell}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+        </table>
+        <p>Molimo Vas da prijem potvrdite u aplikaciji IDSS Attendance (Mjesečni izvještaj). Ako uočite grešku, pošaljite zahtjev za ispravku u aplikaciji.</p>
+        <p style="margin-top: 20px; font-size: 11px; color: #94a3b8;">Automatski mjesečni izvještaj — IDSS Attendance, Sarajevo.</p>
+      </div>
+    </div>`;
+  return { to, subject: `[ATTENDANCE] ${title}`, text, html };
 }
 
 export async function runMonthlyJob(ctx: MonthlyContext, opts: { force?: boolean; appUrl?: string } = {}): Promise<MonthlyJobResult> {
@@ -326,7 +347,7 @@ export async function sendTestMail(
     days: [['—', '—', '—', '—']],
   };
   const m = reportMail(email, month, sample, `${appUrl}${REPORT_LINK}`, 1, false);
-  const ok = await ctx.mail({ ...m, subject: `IDSS Attendance: PROBNI e-mail (${monthLabel(month)})` }).catch(() => false);
+  const ok = await ctx.mail({ ...m, subject: `[ATTENDANCE] Probni e-mail (${monthLabel(month)})` }).catch(() => false);
   return ok
     ? { status: 200, body: { ok: true, to: email } }
     : { status: 502, body: { error: 'Skripta za e-mail nije prihvatila poruku. Provjerite postavke skripte.' } };
