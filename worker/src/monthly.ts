@@ -102,7 +102,9 @@ interface PersonMonth {
 }
 
 /** The report as e-mail text and HTML. */
-export function reportMail(to: string, monthKey: string, p: PersonMonth, appUrl: string, revision: number, reminder: boolean): MailMessage {
+// No web links in the e-mail (DL-026): the school mail server silently drops mail that links to
+// *.web.app addresses, which are common in phishing. Employees open the installed app.
+export function reportMail(to: string, monthKey: string, p: PersonMonth, _appUrl: string, revision: number, reminder: boolean): MailMessage {
   const title = reminder
     ? `Podsjetnik: potvrdite prijem evidencije za ${monthLabel(monthKey)}`
     : revision > 1
@@ -117,8 +119,6 @@ export function reportMail(to: string, monthKey: string, p: PersonMonth, appUrl:
     'Datum      Dolazak  Odlazak  Ukupno',
     ...p.days.map((d) => d.join('  ')),
     '',
-    appUrl,
-    '',
     'IDSS Attendance — automatska poruka.',
   ].join('\n');
   const html = `<div style="font-family:Arial,sans-serif;color:#000;max-width:640px">
@@ -126,7 +126,7 @@ export function reportMail(to: string, monthKey: string, p: PersonMonth, appUrl:
 <table style="border-collapse:collapse;font-size:13px">${p.summary.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0">${esc(k)}</td><td style="font-weight:bold">${esc(v)}</td></tr>`).join('')}</table>
 <table style="border-collapse:collapse;font-size:13px;margin-top:12px"><tr style="border-bottom:2px solid #000"><th align="left" style="padding:4px 10px 4px 0">Datum</th><th align="left" style="padding:4px 10px 4px 0">Dolazak</th><th align="left" style="padding:4px 10px 4px 0">Odlazak</th><th align="left">Ukupno</th></tr>
 ${p.days.map((d) => `<tr style="border-bottom:1px solid #ddd">${d.map((c) => `<td style="padding:3px 10px 3px 0">${esc(c)}</td>`).join('')}</tr>`).join('')}</table>
-<p><a href="${esc(appUrl)}" style="display:inline-block;margin-top:14px;background:#035EA1;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold">Otvori aplikaciju i potvrdi prijem</a></p>
+<p style="margin-top:14px"><strong>Prijem potvrdite u aplikaciji IDSS Attendance (Mjesečni izvještaj).</strong></p>
 <p style="color:#666;font-size:11px">IDSS Attendance — automatska poruka.</p></div>`;
   return { to, subject: `IDSS Attendance: ${title}`, text, html };
 }
