@@ -49,7 +49,10 @@ describe('TeachingCenter renders every tab (admin screen smoke test)', () => {
         <TeachingCenter currentUser={admin} employees={[]} regimes={[]} readOnly={false} control={control} initialSection={section} />,
       );
       expect(html.length).toBeGreaterThan(500);
-      if (section === 'staff') expect(html).toContain('Prateće osoblje');
+      if (section === 'staff') {
+        expect(html).toContain('Prateće osoblje');
+        expect(html).toContain('Kopiraj adrese (2)');
+      }
       if (section === 'preschool') expect(html).toContain('predškolske grupe');
       if (section === 'timetable') expect(html).toContain('Povezivanje nastavnika');
     });

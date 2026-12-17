@@ -574,6 +574,7 @@ function StaffSection({ currentUser, employees, readOnly, control }: { currentUs
           </div>
         ))}
       </div>
+      {!readOnly && <InviteBox pending={all.filter((p) => !hasAccount(p.email))} />}
       {unknownAccounts.length > 0 && (
         <p className="text-xs text-slate-600">
           Prijavljeni, a nisu na spisku ({unknownAccounts.length}): {unknownAccounts.map((e) => e.email).join(', ')} — rade po kalendaru ostalih zaposlenih.
@@ -588,6 +589,47 @@ function StaffSection({ currentUser, employees, readOnly, control }: { currentUs
         </div>
       )}
       {message && (message.ok ? <Notice text={message.text} /> : <Alert text={message.text} />)}
+    </div>
+  );
+}
+
+// S05: invitation for staff on the directory who have not activated an account yet.
+export const INVITE_TEXT = `Poštovane kolegice i kolege,
+
+škola uvodi elektronsku evidenciju radnog vremena (IDSS Attendance).
+
+1. Na telefonu otvorite https://attendance-a35ad.web.app
+2. Izaberite „Aktivacija“, upišite ime i prezime, svoju službenu @idss.ba adresu i lozinku koju sami odaberete.
+3. Potvrdite link koji stigne na Vašu @idss.ba adresu, pa se prijavite.
+4. Dodajte aplikaciju na početni ekran telefona (Android: meni → „Dodaj na početni ekran“; iPhone: Dijeli → „Dodaj na početni zaslon“).
+5. Uključite obavijesti u kartici „Mjesečni izvještaj“.
+
+Dolazak i odlazak bilježite skeniranjem QR koda na ulazu u školu. Za pitanja se obratite upravi.`;
+
+function InviteBox({ pending }: { pending: Array<{ email: string }> }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (what: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+    } catch {
+      setCopied(null);
+    }
+  };
+  if (pending.length === 0) return <Notice text="Svi sa spiska su aktivirali račun." />;
+  return (
+    <div className="rounded-xl border border-slate-200 p-3 space-y-2">
+      <p className="text-sm font-bold text-[#000000]">Pozivnica — još se nije prijavilo: {pending.length}</p>
+      <textarea readOnly value={INVITE_TEXT} rows={9} aria-label="Tekst pozivnice" className="w-full rounded-lg border border-slate-300 p-2 text-[11px] text-[#000000]" />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void copy('text', INVITE_TEXT)} className={primaryBtn}>
+          {copied === 'text' ? 'Tekst kopiran ✓' : 'Kopiraj tekst pozivnice'}
+        </button>
+        <button type="button" onClick={() => void copy('emails', pending.map((p) => p.email).join('; '))} className={primaryBtn}>
+          {copied === 'emails' ? 'Adrese kopirane ✓' : `Kopiraj adrese (${pending.length})`}
+        </button>
+      </div>
+      <p className="text-[11px] text-slate-500">Zalijepite adrese u polje „Bcc“ u Outlooku, a tekst u poruku, pa pošaljite sami.</p>
     </div>
   );
 }

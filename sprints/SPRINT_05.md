@@ -68,6 +68,17 @@ secrets in dist. E-mail of the monthly report is off until the Director's step 6
 - Not yet: invitation text with copy button (who has not signed in yet); live check of admin
   screens needs the Director's sign-in.
 
+## Post-deploy additions (2026-12-17)
+- Worker bde50267: report e-mail via Resend, HTML only in Chronos form, no web links (DL-026).
+- Staff directory: invitation box for people on the list without an account. Copy text and
+  copy addresses (Bcc). The Director sends it himself from Outlook. Not deployed yet (hosting).
+
+## Lessons
+- "Delivered" from a mail API only means the receiving server accepted the mail. It does not
+  mean the mail reached the mailbox. Check the receiving server's log before changing code.
+- Test one mail change at a time and record each attempt (DL-026), so it is clear what was tried.
+- Non-interactive `wrangler secret put` fails in an elevated PowerShell. Interactive paste works.
+
 ## Open issue (parked)
 Monthly report e-mail not delivered to mailboxes although Resend reports "delivered" — see
 DL-026 and STATUS. The report itself works in the app and by push.
