@@ -162,7 +162,7 @@ function AttendanceShell() {
       });
   }, []);
 
-  const loadAuthenticatedProfile = useCallback(
+  const loadProfileNow = useCallback(
     async (user: User) => {
       try {
         // After e-mail verification, user.reload() updates user.emailVerified but NOT the
@@ -217,6 +217,23 @@ function AttendanceShell() {
       }
     },
     [loadWorkspaceData],
+  );
+
+  // Firebase reports a sign-in only when the signed-in account changes. After "Aktivacija" the
+  // same account is already signed in (unverified), so a later password sign-in fires no event.
+  // The sign-in handler therefore loads the profile itself; this guard runs one load per account
+  // at a time when both paths fire.
+  const profileLoad = useRef<{ uid: string; done: Promise<void> } | null>(null);
+  const loadAuthenticatedProfile = useCallback(
+    (user: User): Promise<void> => {
+      if (profileLoad.current?.uid === user.uid) return profileLoad.current.done;
+      const done = loadProfileNow(user).finally(() => {
+        if (profileLoad.current?.done === done) profileLoad.current = null;
+      });
+      profileLoad.current = { uid: user.uid, done };
+      return done;
+    },
+    [loadProfileNow],
   );
 
   useEffect(() => {
@@ -302,7 +319,9 @@ function AttendanceShell() {
     setSigningIn(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password);
-      if (!cred.user.emailVerified) {
+      if (cred.user.emailVerified) {
+        await loadAuthenticatedProfile(cred.user);
+      } else {
         await cred.user.reload();
         if (cred.user.emailVerified) {
           await loadAuthenticatedProfile(cred.user);
