@@ -21,3 +21,10 @@ layout checked in the browser at 1280×800 (landscape) and 800×1280 (portrait).
 - [x] Director's go, deploy rules + Worker + hosting, read back.
 - [ ] attendance@idss.ba activated on the tablet, role switched to "Zidni ekran".
 - [ ] A staff phone scans the code from the wall tablet successfully.
+
+## Fix found during setup (2026-12-17)
+Activating attendance@idss.ba and then signing in on the same device did nothing: no profile
+and no message. Firebase reports sign-in only when the signed-in uid changes. Fix 7a7dec4: the
+password sign-in loads the profile itself. Hosting deployed (Director: "Objavi"; bundle
+index-CwUPqgw4.js). Read back: profile for the wall account now exists (role employee, to be
+switched to "Zidni ekran" by the Director).
