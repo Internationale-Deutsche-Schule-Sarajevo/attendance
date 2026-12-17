@@ -1,6 +1,6 @@
 # Sprint 06 — Wall screen with the entrance QR (DL-027)
 
-**Status:** BUILT 2026-12-17, not deployed (needs the Director's go).
+**Status:** DEPLOYED 2026-12-17 (Director: "Objavi"): rules (read back identical, 31,119 chars), Worker e9832f70 (health 200), hosting (bundle index-DV3Jqdkf.js contains the wall screen).
 **Requested by the Director:** "razmisli kako ćemo riješiti prikazivanje qr koda … mali tablet
 koji bi stajao na zidu (logo škole naziv evidencija radnog vremena (na bosanskom i na
 njemačkom) i veliki qr kod)"; account: attendance@idss.ba.
@@ -18,6 +18,6 @@ unit 58/58 · rules 329/329 · worker 40/40 · lint 0 · build OK · guard clean
 layout checked in the browser at 1280×800 (landscape) and 800×1280 (portrait).
 
 ## Definition of Done
-- [ ] Director's go, deploy rules + Worker + hosting, read back.
+- [x] Director's go, deploy rules + Worker + hosting, read back.
 - [ ] attendance@idss.ba activated on the tablet, role switched to "Zidni ekran".
 - [ ] A staff phone scans the code from the wall tablet successfully.

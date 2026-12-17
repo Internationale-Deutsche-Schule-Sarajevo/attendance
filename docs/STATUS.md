@@ -2,7 +2,7 @@
 
 **Updated:** 2026-12-17
 **Commander:** v1.11.0
-**Current sprint:** Sprint 05 APPROVED, DEPLOYED 2026-12-16/17 (rules, Worker bde50267, hosting): admin centre, statistics, person card, per-person work hours, automatic monthly report. Sprint 04 deployed 2026-12-16.
+**Current sprint:** Sprint 06 (wall screen, DL-027) DEPLOYED 2026-12-17; tablet setup by the Director pending. Sprint 05 deployed 2026-12-16/17 (Worker now e9832f70).
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
