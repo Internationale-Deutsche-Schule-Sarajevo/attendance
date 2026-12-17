@@ -383,3 +383,17 @@ information large and visible at once; listed texts removed.
 - Deployed 2026-12-17 (Director: "Objavi"): hosting bundle index-CNRh-yHF.js; read back: new layout present, removed note absent, no emulator code in the build.
 - Wall screen fix (2026-12-17, Director's phone screenshot): text overflowed and the buttons covered the QR on a phone with browser bars. The QR is now the largest square that fits the space left (ResizeObserver); short landscape screens get smaller text. Checked at 360x660, 412x780, 800x1280, 1280x800, 1024x600, 740x360, 800x400.
   Deployed 2026-12-17 (Director: "Objavi"): hosting bundle index-BDZQTHBO.js, read back.
+
+## DL-029 — Security audit 2026-12-17: first fixes (QR server)
+Director: "Kreni sa sanacijom". The audit report itself stays outside the public repository.
+- F-02 morning rush: a scan's transaction now locks only that person's documents. Today's
+  events are read before the transaction; the server-only day document `qr_days/{uid}_{date}`
+  serialises one person's scans. Emulator: 40 simultaneous people 40/40 (before 0/40).
+- F-04 quota: at most 20 stored rejected scans per person and day, none for an account
+  without an active profile; Cloudflare rate limit of 10 requests per person per minute
+  (binding `RATE_LIMITER`; the Worker runs without it if the binding is missing).
+- F-11: an unknown signing-key id refreshes Google's keys at most once a minute.
+- F-17: `http://localhost:3000` removed from the production CORS list.
+- Rejected by the Director for F-01: accepting scans only from the school's internet address
+  (phones at the entrance may not have the school Wi-Fi).
+- Not yet published: needs the Director's go (rules + Worker).

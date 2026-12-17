@@ -8,6 +8,7 @@ import {
   clearEmulator,
   clock,
   db,
+  env,
   idToken,
   kioskQr,
   scan,
@@ -15,6 +16,7 @@ import {
   seedEmployee,
   setupKeys,
 } from './harness';
+import { JwksCache, verifyFirebaseIdToken } from '../../worker/src/auth';
 import { SERVER_TIME } from '../../worker/src/firestore';
 import type { DailyRecord, QrEventRecord } from '../../src/types';
 
@@ -154,6 +156,24 @@ describe('scan validation', () => {
     expect(await events('empA')).toHaveLength(1);
   });
 
+  it('audit F-02: 40 different people scan one QR at the same moment → all 40 recorded', async () => {
+    for (let i = 0; i < 40; i += 1) await seedEmployee(`rush${i}`);
+    const qr = await kioskQr();
+    const results = await Promise.all(Array.from({ length: 40 }, (_, i) => scan(`rush${i}`, qr)));
+    expect(results.filter((r) => r.body.accepted === true)).toHaveLength(40);
+    for (let i = 0; i < 40; i += 1) expect(await events(`rush${i}`)).toHaveLength(1);
+  });
+
+  it('audit F-02: an admin alternative entry made earlier still decides the next event type', async () => {
+    await seed('qr_events/alt-empA', {
+      eventId: 'alt-empA', employeeId: 'empA', employeeName: 'Zaposlenik empA', dateKey: '2026-12-16',
+      eventType: 'DOLAZAK', serverTimestampIso: '2026-12-16T06:00:00.000Z', qrTokenRef: 'RUCNO', validationResult: 'PRIHVACENO',
+      deviceRef: 'admin', eventSource: 'ALTERNATIVNI_UNOS', idempotencyKey: 'alt-empA-1', serverSignature: 'rucni-unos-admin',
+      serverTimestamp: SERVER_TIME, createdAt: SERVER_TIME,
+    });
+    expect((await scan('empA', await kioskQr())).body.eventType).toBe('IZLAZAK');
+  });
+
   it('expired token → ISTEKAO_QR; tampered → NEVAZECI_QR; junk → NEVAZECI_QR', async () => {
     const qr = await kioskQr();
     clock.ms += 46_000;
@@ -179,6 +199,28 @@ describe('scan validation', () => {
     const logged = await db.queryEquals('qr_rejected_attempts', { employeeId: 'empA' });
     expect(logged).toHaveLength(1);
     expect(logged[0].reasonCode).toBe('NEVAZECI_QR');
+  });
+
+  it('audit F-04: at most 20 rejections a day are stored per person; none for an account without a profile', async () => {
+    for (let i = 0; i < 25; i += 1) await scan('empA', `junk-scan-${i}`);
+    for (let i = 0; i < 5; i += 1) await scan('nobody', `junk-scan-${i}`);
+    expect(await db.queryEquals('qr_rejected_attempts', { employeeId: 'empA' }, undefined, 100)).toHaveLength(20);
+    expect(await db.queryEquals('qr_rejected_attempts', { employeeId: 'nobody' }, undefined, 100)).toHaveLength(0);
+    // The counter does not disturb the day's scans.
+    expect((await scan('empA', await kioskQr())).body.eventType).toBe('DOLAZAK');
+  });
+
+  it('audit F-04: the per-person rate limit answers 429 before touching the database', async () => {
+    let used = 0;
+    env.RATE_LIMITER = { limit: async () => ({ success: (used += 1) <= 10 }) };
+    try {
+      const codes: number[] = [];
+      for (let i = 0; i < 12; i += 1) codes.push((await scan('empA', `junk-scan-${i}`)).status);
+      expect(codes.slice(0, 10).every((c) => c === 200)).toBe(true);
+      expect(codes.slice(10)).toEqual([429, 429]);
+    } finally {
+      delete env.RATE_LIMITER;
+    }
   });
 });
 
@@ -232,5 +274,21 @@ describe('day sequence and daily record', () => {
     expect(rec?.workStart).toBe('08:00');
     expect(rec?.totalWorkingMinutes).toBe(480);
     expect(await events('empA')).toHaveLength(1);
+  });
+});
+
+describe('audit F-11: key downloads', () => {
+  it('junk tokens with unknown key ids trigger at most one key download a minute', async () => {
+    let fetches = 0;
+    const cache = new JwksCache('https://example.invalid/jwks', (async () => {
+      fetches += 1;
+      return new Response('{"keys":[]}', { headers: { 'cache-control': 'max-age=3600' } });
+    }) as unknown as typeof fetch);
+    const h = btoa(JSON.stringify({ alg: 'RS256', kid: 'nope' })).replace(/=+$/, '');
+    const t = Date.parse('2026-12-16T06:30:00.000Z');
+    for (let i = 0; i < 25; i += 1) await verifyFirebaseIdToken(`${h}.e30.AAAA`, 'p', cache, t + i * 1000).catch(() => undefined);
+    expect(fetches).toBe(1);
+    await verifyFirebaseIdToken(`${h}.e30.AAAA`, 'p', cache, t + 61_000).catch(() => undefined);
+    expect(fetches).toBe(2);
   });
 });

@@ -38,6 +38,8 @@ export interface Env {
   RESEND_API_KEY?: string;
   /** Secret: sender address on idss.ba. */
   RESEND_FROM_EMAIL?: string;
+  /** Audit F-04: Cloudflare rate limiter (per signed-in person); absent → no limit. */
+  RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** Local development / tests only: Firestore emulator host, e.g. 127.0.0.1:8080. */
   FIRESTORE_EMULATOR_HOST?: string;
 }
@@ -126,6 +128,10 @@ export async function handle(request: Request, env: Env, opts: HandleOptions = {
     const bearer = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
     if (!bearer) throw new AuthError('Korisnik nije autentificiran.', 401);
     const user = await verifyFirebaseIdToken(bearer, env.FIREBASE_PROJECT_ID, opts.jwks ?? jwks, now().getTime());
+    // Audit F-04: limit each person before any database read.
+    if (env.RATE_LIMITER && !(await env.RATE_LIMITER.limit({ key: user.uid })).success) {
+      return json({ error: 'Previše zahtjeva. Sačekajte minutu pa pokušajte ponovo.' }, 429, cors);
+    }
     const ctx = buildContext(env, now);
     // S05 (DL-024): a session older than the admin's "sign out all devices" is refused everywhere.
     if (sessionRevoked(await ctx.db.get(`employees/${user.uid}`), user.authTime)) {

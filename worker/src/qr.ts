@@ -6,6 +6,12 @@
  * sync. Everything is written in ONE Firestore transaction, with a replay record created
  * under an `exists: false` precondition, so two concurrent scans of one token cannot both
  * succeed. A record that is VERIFICIRANO is never touched.
+ *
+ * Contention (audit F-02, 2026-12-17): the transaction locks only this person's documents.
+ * Today's events are queried OUTSIDE the transaction (a query inside it locked the shared
+ * "today" index range, so simultaneous scans of different people aborted each other); the
+ * per-person day document `qr_days/{uid}_{dateKey}` is read inside it and serialises one
+ * person's scans. Its event list is merged with the query, so nothing is missed.
  */
 import {
   computePresenceFromQrEvents,
@@ -27,6 +33,8 @@ import { Firestore, FirestoreError, SERVER_TIME, type Plain, type Write } from '
 export const QR_TOKEN_TTL_MS = 45_000;
 /** A second scan by the same person within this window is refused (double tap). */
 export const MIN_SCAN_INTERVAL_MS = 10_000;
+/** Audit F-04: at most this many rejected scans per person and day are stored. */
+export const MAX_LOGGED_REJECTIONS_PER_DAY = 20;
 const TIMEZONE = 'Europe/Sarajevo';
 const DEFAULT_KIOSK = 'ULAZ_SKOLA_01';
 const MAX_TX_ATTEMPTS = 5;
@@ -149,9 +157,11 @@ export async function validateScan(ctx: QrContext, uid: string, rawBody: unknown
   if (nowMs > qr.expiresAtMs || qr.issuedAtMs > nowMs + 5000) return reject('ISTEKAO_QR', qr.tokenId, deviceRef);
 
   for (let attempt = 1; attempt <= MAX_TX_ATTEMPTS; attempt += 1) {
+    // Outside the transaction: no lock on the shared "today" range (F-02).
+    const queried = (await ctx.db.queryEquals('qr_events', { employeeId: uid, dateKey })) as unknown as QrEventRecord[];
     const tx = await ctx.db.beginTransaction();
     try {
-      const outcome = await recordInTransaction(ctx, tx, { uid, qr, idempotencyKey, deviceRef, now, dateKey });
+      const outcome = await recordInTransaction(ctx, tx, { uid, qr, idempotencyKey, deviceRef, now, dateKey, queried });
       if (outcome.kind === 'reject') {
         await ctx.db.rollback(tx);
         return reject(outcome.code, qr.tokenId, deviceRef);
@@ -174,6 +184,9 @@ export async function validateScan(ctx: QrContext, uid: string, rawBody: unknown
   return reject('MREZNA_GRESKA', qr.tokenId, deviceRef);
 }
 
+/** Minimal event shape kept in `qr_days` (all that the day logic reads). */
+type DayEvent = Pick<QrEventRecord, 'eventId' | 'eventType' | 'serverTimestampIso'>;
+
 type TxOutcome =
   | { kind: 'reject'; code: QrRejectionReasonCode }
   | { kind: 'replayed'; eventType: QrEventRecord['eventType']; times: Pick<ValidateResult, 'serverTimestampIso' | 'dateKey' | 'localTimeHHmm'> }
@@ -182,7 +195,7 @@ type TxOutcome =
 async function recordInTransaction(
   ctx: QrContext,
   tx: string,
-  p: { uid: string; qr: SignedQrToken; idempotencyKey: string; deviceRef: string; now: Date; dateKey: string },
+  p: { uid: string; qr: SignedQrToken; idempotencyKey: string; deviceRef: string; now: Date; dateKey: string; queried: QrEventRecord[] },
 ): Promise<TxOutcome> {
   const { db } = ctx;
   const profile = await loadProfile(db, p.uid, tx);
@@ -202,7 +215,13 @@ async function recordInTransaction(
     return { kind: 'reject', code: 'DUPLI_SKEN' };
   }
 
-  const today = (await db.queryEquals('qr_events', { employeeId: p.uid, dateKey: p.dateKey }, tx)) as unknown as QrEventRecord[];
+  // Per-person lock: this person's scans of today, as recorded by this server.
+  const dayPath = `qr_days/${p.uid}_${p.dateKey}`;
+  const day = (await db.get(dayPath, tx)) as { events?: DayEvent[] } | null;
+  const byId = new Map<string, QrEventRecord>();
+  for (const e of p.queried) byId.set(e.eventId, e);
+  for (const e of day?.events ?? []) if (!byId.has(e.eventId)) byId.set(e.eventId, e as QrEventRecord);
+  const today = [...byId.values()];
   today.sort((a, b) => a.serverTimestampIso.localeCompare(b.serverTimestampIso));
   const last = today[today.length - 1];
   if (last && p.now.getTime() - Date.parse(last.serverTimestampIso) < MIN_SCAN_INTERVAL_MS) {
@@ -246,6 +265,13 @@ async function recordInTransaction(
       data: { ...(event as unknown as Record<string, Plain>), serverTimestamp: SERVER_TIME, createdAt: SERVER_TIME },
     },
   ];
+
+  const dayEvents: DayEvent[] = [...today, event].map((e) => ({ eventId: e.eventId, eventType: e.eventType, serverTimestampIso: e.serverTimestampIso }));
+  writes.push({
+    docPath: dayPath,
+    mode: 'upsert', // keeps the rejection counter (F-04)
+    data: { uid: p.uid, dateKey: p.dateKey, events: dayEvents as unknown as Plain[], updatedAt: SERVER_TIME },
+  });
 
   const dailyWrite = await buildDailyRecordWrite(db, tx, profile, [...today, event], p.dateKey);
   if (dailyWrite) writes.push(dailyWrite);
@@ -328,9 +354,24 @@ async function logRejection(
   tokenRef: string,
   deviceRef: string,
 ): Promise<void> {
+  // Audit F-04: only active employees are logged, at most MAX_LOGGED_REJECTIONS_PER_DAY a day,
+  // so a flood of bad scans cannot use up the database's daily write allowance.
+  const dateKey = sarajevoParts(ctx.now()).dateKey;
+  const dayPath = `qr_days/${uid}_${dateKey}`;
+  let logged = 0;
+  try {
+    const profile = await ctx.db.get(`employees/${uid}`);
+    if (!profile || profile.active !== true) return;
+    const day = await ctx.db.get(dayPath);
+    logged = typeof day?.rejections === 'number' ? day.rejections : 0;
+  } catch {
+    return;
+  }
+  if (logged >= MAX_LOGGED_REJECTIONS_PER_DAY) return;
   const attemptId = `rej_${uid}_${ctx.now().getTime()}_${randomHex(3)}`;
   await ctx.db
     .commit([
+      { docPath: dayPath, mode: 'upsert', data: { uid, dateKey, rejections: logged + 1 } },
       {
         docPath: `qr_rejected_attempts/${attemptId}`,
         mode: 'create',
@@ -343,7 +384,7 @@ async function logRejection(
           deviceRef: deviceRef.slice(0, 120),
           attemptedAt: SERVER_TIME,
           // S03 (DL-020): lets the daily check count rejected scans per person and day.
-          dateKey: sarajevoParts(ctx.now()).dateKey,
+          dateKey,
         },
       },
     ])

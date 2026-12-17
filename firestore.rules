@@ -505,6 +505,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Per-person day lock of the QR server (audit F-02): server only.
+    match /qr_days/{dayId} {
+      allow read, write: if false;
+    }
+
     // Central Daily Records (03_DNEVNA_EVIDENCIJA)
     match /daily_records/{recordId} {
       allow get: if isValidId(recordId) && (isAdmin() || isManagement() || (isActiveAccount() && existing().employeeId == request.auth.uid));

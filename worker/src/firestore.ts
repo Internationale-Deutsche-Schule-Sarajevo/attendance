@@ -35,8 +35,11 @@ export interface FirestoreConfig {
 export interface Write {
   docPath: string;
   data: Record<string, Plain>;
-  /** `create`: fail if the document exists; `merge`: update only the listed fields. */
-  mode: 'create' | 'set' | 'merge';
+  /**
+   * `create`: fail if the document exists; `merge`: update only the listed fields of an
+   * existing document; `upsert`: update only the listed fields, creating the document if needed.
+   */
+  mode: 'create' | 'set' | 'merge' | 'upsert';
 }
 
 export class FirestoreError extends Error {
@@ -217,10 +220,8 @@ export class Firestore {
       update: { name: `${this.docsRoot}/${w.docPath}`, fields },
     };
     if (w.mode === 'create') out.currentDocument = { exists: false };
-    if (w.mode === 'merge') {
-      out.updateMask = { fieldPaths: Object.keys(fields) };
-      out.currentDocument = { exists: true };
-    }
+    if (w.mode === 'merge' || w.mode === 'upsert') out.updateMask = { fieldPaths: Object.keys(fields) };
+    if (w.mode === 'merge') out.currentDocument = { exists: true };
     if (serverTimeFields.length > 0) {
       out.updateTransforms = serverTimeFields.map((fieldPath) => ({ fieldPath, setToServerValue: 'REQUEST_TIME' }));
     }

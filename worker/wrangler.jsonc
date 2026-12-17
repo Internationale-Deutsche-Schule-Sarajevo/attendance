@@ -10,9 +10,11 @@
   "vars": {
     "FIREBASE_PROJECT_ID": "attendance-a35ad",
     "FIRESTORE_DATABASE_ID": "(default)",
-    "ALLOWED_ORIGINS": "https://attendance-a35ad.web.app,https://attendance-a35ad.firebaseapp.com,http://localhost:3000",
+    "ALLOWED_ORIGINS": "https://attendance-a35ad.web.app,https://attendance-a35ad.firebaseapp.com",
     "APP_ORIGIN": "https://attendance-a35ad.web.app"
   },
   // Daily check (DL-020): 16:00 and 17:00 UTC; the code runs only the one that is 18:00 in Sarajevo.
+  // Audit F-04: at most 10 requests per signed-in person per minute (per Cloudflare location).
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "27001", "simple": { "limit": 10, "period": 60 } }],
   "triggers": { "crons": ["0 5 * * *", "0 6 * * *", "0 16 * * *", "0 17 * * *"] }
 }

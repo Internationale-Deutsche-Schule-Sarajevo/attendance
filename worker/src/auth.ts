@@ -35,6 +35,7 @@ interface Jwks {
 export class JwksCache {
   private keys: Jwks | null = null;
   private expiresAtMs = 0;
+  private lastRefreshMs = -Infinity;
 
   constructor(
     private readonly url: string = SECURETOKEN_JWKS_URL,
@@ -42,7 +43,10 @@ export class JwksCache {
   ) {}
 
   async get(kid: string, nowMs: number): Promise<JsonWebKey | undefined> {
-    if (!this.keys || nowMs >= this.expiresAtMs || !this.find(kid)) await this.refresh(nowMs);
+    // Audit F-11: an unknown key id refreshes at most once a minute (Google rotates keys rarely),
+    // so anonymous junk tokens cannot make the Worker download the keys on every request.
+    const stale = !this.keys || nowMs >= this.expiresAtMs;
+    if (stale || (!this.find(kid) && nowMs - this.lastRefreshMs >= 60_000)) await this.refresh(nowMs);
     return this.find(kid);
   }
 
@@ -52,6 +56,7 @@ export class JwksCache {
 
   private async refresh(nowMs: number): Promise<void> {
     const res = await this.fetchImpl(this.url);
+    this.lastRefreshMs = nowMs;
     if (!res.ok) throw new AuthError('Provjera prijave trenutno nije dostupna.', 401);
     this.keys = (await res.json()) as Jwks;
     const maxAge = /max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1];
