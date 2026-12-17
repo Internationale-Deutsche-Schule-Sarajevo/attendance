@@ -364,3 +364,19 @@ Director: tablet on the wall at the entrance shows the QR; account "attendance@i
 - Screen stays on via Screen Wake Lock where supported. On a network error the code retries
   every 5 s and shows a red notice. Sign-out needs two taps, so passers-by cannot end it by accident.
 - Zero cost: any Android tablet ≥ 10" with Chrome, Wi-Fi, permanent power.
+
+## DL-028 — One full screen on every device (2026-12-17)
+Director: "svi sadržaji = jedan cijeli puni ekran", no scrolling, the most important
+information large and visible at once; listed texts removed.
+- The app is exactly one screen high (`h-dvh`) on every device; the page itself never scrolls.
+  Header, tabs, bottom navigation and legal links always stay in view.
+- Employee: home shows name, status, arrival / departure / time in school and a large scan
+  button. Monthly and Requests have an inner switch on phones (Zbir | Statistika,
+  Novi zahtjev | Moji zahtjevi) instead of stacking.
+- Long lists (days of a month, requests, admin tables) move only inside their own framed box:
+  they cannot fit on a phone otherwise. The admin menu stays fixed; the selected screen fills the rest.
+- Removed: Član 8 note under the scan button, school name next to the logo (logo carries it),
+  "IDSS Attendance PWA · Bosanski jezik (latinica)", English names of the legal documents,
+  person category on the employee screen, the sign-in "about the system" section.
+- Checked with fictional data (`npm run ui-demo`, emulators only) at 360×640, 375×812,
+  768×1024, 1280×720 and 1920×1080: page height = screen height in every case.

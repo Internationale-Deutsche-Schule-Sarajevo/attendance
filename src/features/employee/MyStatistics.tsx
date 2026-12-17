@@ -41,21 +41,20 @@ export function MyStatistics({ events }: { events: QrEventRecord[] }) {
   }, [events]);
 
   return (
-    <section className="w-full rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
-      <h2 className="text-xl font-bold text-[#000000]">Moja statistika</h2>
-      <p className="mt-1 text-xs text-slate-600">Vaši podaci iz skeniranja, po mjesecima. Ocjenu kašnjenja vidi uprava prema Vašem rasporedu.</p>
+    <section className="flex min-h-0 w-full flex-1 flex-col rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <h2 className="flex-none text-lg font-bold text-[#000000]">Moja statistika</h2>
       {rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">Još nema skeniranja.</p>
       ) : (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="mt-3 min-h-0 flex-1 overflow-auto overscroll-contain">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b-2 border-[#000000]">
                 <th className="py-2 pr-3">Mjesec</th>
-                <th className="py-2 pr-3">Dana prisustva</th>
-                <th className="py-2 pr-3">Evidentirano vrijeme</th>
-                <th className="py-2 pr-3">Prosječan dolazak</th>
-                <th className="py-2">Prosječan odlazak</th>
+                <th className="py-2 pr-3">Dana</th>
+                <th className="py-2 pr-3">Vrijeme</th>
+                <th className="py-2 pr-3">Ø dolazak</th>
+                <th className="py-2">Ø odlazak</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 tabular-nums">
@@ -101,7 +100,7 @@ export function EmployeePushPanel({ uid }: { uid: string }) {
     }
   };
   return (
-    <section className="w-full rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+    <section className="w-full flex-none rounded-xl border border-slate-200 bg-white p-4 space-y-2">
       <div className="flex items-start gap-2">
         <BellRing className="h-5 w-5 shrink-0 text-[#035EA1]" />
         <div>

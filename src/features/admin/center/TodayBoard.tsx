@@ -94,10 +94,8 @@ export function TodayBoard({
           <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
             <Clock className="h-4 w-4 text-[#035EA1]" /> Danas · {todayKey.slice(8, 10)}.{todayKey.slice(5, 7)}. · {nowHHmm}
           </h2>
-          <p className="text-xs text-slate-600">
-            Nastavnici se porede s prvim časom i slobodni su nakon zadnjeg časa. Ostalo osoblje radi {control.workRules.staffStartTime}–
-            {control.workRules.staffEndTime}, osim osoba s upisanim vlastitim radnim vremenom u Spisku zaposlenih. Nedostajući
-            dolazak nije automatski neopravdano odsustvo.
+          <p className="hidden text-xs text-slate-600 xl:block">
+            Nastavnici: prvi i zadnji čas. Ostali: {control.workRules.staffStartTime}–{control.workRules.staffEndTime} ili vlastito vrijeme iz Spiska.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -137,15 +135,15 @@ export function TodayBoard({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {(['U_SKOLI', 'KASNE', 'NIJE_DOSAO', 'OTISAO', 'SLOBODAN'] as const).map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => setFilter(filter === k ? 'SVI' : k)}
-            className={`rounded-xl border p-3 text-left min-h-[64px] ${filter === k ? 'border-[#035EA1] ring-2 ring-[#035EA1]/30' : 'border-slate-200'}`}
+            className={`rounded-xl border p-1.5 text-center sm:p-3 sm:text-left min-h-[56px] ${filter === k ? 'border-[#035EA1] ring-2 ring-[#035EA1]/30' : 'border-slate-200'}`}
           >
-            <p className="text-[11px] font-semibold text-slate-600">{chips.find((c) => c.key === k)?.label}</p>
+            <p className="truncate text-[10px] sm:text-[11px] font-semibold text-slate-600">{chips.find((c) => c.key === k)?.label}</p>
             <p className={`text-2xl font-bold tabular-nums ${k === 'KASNE' && count(k) > 0 ? 'text-[#E8262C]' : 'text-[#000000]'}`}>{count(k)}</p>
           </button>
         ))}

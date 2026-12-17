@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth } from 'firebase/auth';
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 
 /**
  * Firebase web config from the git-ignored .env.local (DL-010).
@@ -22,6 +22,12 @@ export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 // Firebase-sent e-mails (verification, reset, e-mail link) in Bosnian where supported (Constitution 4.4).
 auth.languageCode = 'bs';
+
+// Local UI demo only (`npm run ui-demo`): emulators with fictional data, never in a build.
+if (import.meta.env.DEV && import.meta.env.VITE_USE_EMULATORS === '1') {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
 
 export enum OperationType {
   CREATE = 'create',

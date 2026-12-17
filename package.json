@@ -15,7 +15,8 @@
     "guard": "node .claude/hooks/project-guard.js --scan .",
     "test:rules": "npx -y firebase-tools@15.40.0 emulators:exec --only firestore --project demo-attendance-rules \"vitest run --config vitest.rules.config.ts\"",
     "test:worker": "npx -y firebase-tools@15.40.0 emulators:exec --only firestore --project demo-attendance-worker \"vitest run --config vitest.worker.config.ts\"",
-    "test:unit": "vitest run --config vitest.unit.config.ts"
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "ui-demo": "npx -y firebase-tools@15.40.0 emulators:exec --only auth,firestore --project demo-attendance-ui \"npx tsx scripts/ui-demo.ts\""
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.20",

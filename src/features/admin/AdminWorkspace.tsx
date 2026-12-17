@@ -290,9 +290,11 @@ export function AdminWorkspace({
   ];
 
   return (
-    <div className="w-full lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-6 items-start">
+    // One full screen (Director, 2026-12-17): the menu always stays in view; the selected screen
+    // fills the rest, and only a long table or list moves inside that box.
+    <div className="flex h-full min-h-0 w-full flex-col lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 print:block print:h-auto">
       {/* Desktop Edge Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:sticky lg:top-20 rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <aside className="no-print hidden lg:flex lg:min-h-0 lg:flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center gap-3">
           <IdssEmblemTile className="w-10 h-10 shrink-0 rounded-md" />
           <div className="min-w-0">
@@ -303,7 +305,7 @@ export function AdminWorkspace({
           </div>
         </div>
 
-        <nav className="p-2.5 space-y-1" aria-label="Administratorska navigacija">
+        <nav className="min-h-0 flex-1 overflow-y-auto p-2.5 space-y-1" aria-label="Administratorska navigacija">
           {navItems.map((item) => {
             const active = activeTab === item.key;
             return (
@@ -335,14 +337,13 @@ export function AdminWorkspace({
           })}
         </nav>
 
-        <div className="border-t border-slate-100 px-4 py-3 text-[11px] text-slate-600 space-y-1">
-          <p className="font-semibold text-[#000000]">Sarajevo · Europe/Sarajevo</p>
+        <div className="flex-none border-t border-slate-100 px-4 py-2 text-[11px] text-slate-600">
           <p className="tabular-nums">Aktivnih radnika: {activeEmployees.length}</p>
         </div>
       </aside>
 
       {/* Mobile / Tablet Horizontal Scroll Tabs */}
-      <div className="no-print lg:hidden mb-4 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5">
+      <div className="no-print lg:hidden mb-2 flex flex-none items-center gap-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5">
         {navItems.map((item) => {
           const active = activeTab === item.key;
           return (
@@ -372,8 +373,8 @@ export function AdminWorkspace({
         })}
       </div>
 
-      {/* Main Edge-to-Edge Content Column */}
-      <div className="min-w-0 space-y-6">
+      {/* Main content: fills the remaining screen */}
+      <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain rounded-xl print:overflow-visible">
         {actionError && (
           <div
             role="alert"

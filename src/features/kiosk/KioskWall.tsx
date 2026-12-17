@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from '../../components/IdssBrandBar';
 import { useKioskToken } from './useKioskToken';
 
-const SCHOOL_NAME = 'Internationale Deutsche Schule Sarajevo';
 const SIGN_OUT_CONFIRM_MS = 5_000;
 
 const DAYS = ['nedjelja', 'ponedjeljak', 'utorak', 'srijeda', 'četvrtak', 'petak', 'subota'];
@@ -85,7 +84,6 @@ export function KioskWall({ onSignOut }: { onSignOut: () => void | Promise<void>
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 p-4 sm:gap-6 sm:p-6 landscape:flex-row landscape:gap-12 landscape:px-12">
         <section className="flex flex-col items-center text-center landscape:flex-1 landscape:items-start landscape:text-left">
           <IdssLogo className="h-16 w-auto sm:h-20" />
-          <p className="mt-4 text-lg font-semibold text-[#035EA1] sm:text-2xl">{SCHOOL_NAME}</p>
           <h1 className="mt-4 text-3xl landscape:mt-6 font-extrabold leading-tight sm:text-5xl">Evidencija radnog vremena</h1>
           <p className="mt-1 text-2xl font-bold text-slate-600 sm:text-4xl" lang="de">
             Arbeitszeiterfassung

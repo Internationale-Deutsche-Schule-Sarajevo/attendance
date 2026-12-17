@@ -14,7 +14,6 @@ import {
 import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from './components/IdssBrandBar';
-import { ROLE_LABELS } from './domain/bosnianDictionary';
 import { AdminWorkspace } from './features/admin/AdminWorkspace';
 import { AuthScreen } from './features/auth/AuthScreen';
 import { ErrorBoundary } from './features/auth/ErrorBoundary';
@@ -496,12 +495,14 @@ function AttendanceShell() {
   const canAccessAdmin = employeeProfile.role === 'admin' || employeeProfile.role === 'management';
   const currentRegime = regimes.find((r) => r.regimeId === employeeProfile.recordingRegimeId);
 
+  // Director's order (2026-12-17): the app is exactly one screen high on every device;
+  // the page never scrolls (long lists scroll inside their own box). Print keeps full length.
   return (
-    <div className="min-h-screen w-full bg-[#F7F8FA] text-[#000000] flex flex-col">
-      <div className="no-print sticky top-0 z-30 w-full bg-white border-b border-slate-200">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#F7F8FA] text-[#000000] print:h-auto print:overflow-visible">
+      <div className="no-print z-30 w-full flex-none bg-white border-b border-slate-200">
         <IdssAccentStripe />
         {/* Three-zone edge-to-edge top navigation bar */}
-        <header className="w-full px-4 py-3 sm:px-6 lg:px-10">
+        <header className="w-full px-3 py-2 sm:px-6 lg:px-10">
           <div className="flex w-full items-center justify-between gap-8">
             {/* Zone 1: Official IDSS Brand Logo */}
             <div className="flex items-center shrink-0">
@@ -552,52 +553,34 @@ function AttendanceShell() {
         </header>
       </div>
 
-      {/* Edge-to-edge Main Workspace */}
-      <main className="w-full flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-6">
-        {/* Contextual Identity & Mobile Mode Switcher */}
-        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <strong className="text-[#000000] font-bold">{employeeProfile.fullName}</strong>
-            <span aria-hidden="true">·</span>
-            <span>{employeeProfile.email}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-semibold text-[#035EA1]">{ROLE_LABELS[employeeProfile.role]}</span>
-          </div>
-
-          {canAccessAdmin && (
-            <div className="flex md:hidden items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
-              <button
-                type="button"
-                onClick={() => setWorkspaceMode('employee')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                  workspaceMode === 'employee'
-                    ? 'bg-[#035EA1] text-white'
-                    : 'text-slate-600'
-                }`}
-              >
-                Moja evidencija
-              </button>
-              <button
-                type="button"
-                onClick={() => setWorkspaceMode('admin')}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
-                  workspaceMode === 'admin'
-                    ? 'bg-[#035EA1] text-white'
-                    : 'text-slate-600'
-                }`}
-              >
-                Administracija
-              </button>
-            </div>
-          )}
-        </div>
-
-        {loadingData && (
-          <div className="no-print mb-4 text-xs font-medium text-[#035EA1]">
-            Sinhronizacija evidencija sa Firestore bazom...
+      {/* One full screen: the workspace gets exactly the height that is left */}
+      <main className="relative flex min-h-0 w-full flex-1 flex-col px-3 pt-3 pb-3 sm:px-6 lg:px-10 print:block print:min-h-0">
+        {canAccessAdmin && (
+          <div className="no-print mb-2 flex flex-none md:hidden items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('employee')}
+              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${workspaceMode === 'employee' ? 'bg-[#035EA1] text-white' : 'text-slate-600'}`}
+            >
+              Moja evidencija
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('admin')}
+              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${workspaceMode === 'admin' ? 'bg-[#035EA1] text-white' : 'text-slate-600'}`}
+            >
+              Administracija
+            </button>
           </div>
         )}
 
+        {loadingData && (
+          <div className="no-print pointer-events-none absolute right-4 top-1 z-20 rounded-full bg-[#035EA1] px-3 py-1 text-[11px] font-semibold text-white">
+            Sinhronizacija…
+          </div>
+        )}
+
+        <div className="min-h-0 flex-1">
         {workspaceMode === 'admin' && canAccessAdmin ? (
           <AdminWorkspace
             currentUser={employeeProfile}
@@ -622,8 +605,9 @@ function AttendanceShell() {
             onRefresh={() => loadWorkspaceData(employeeProfile)}
           />
         )}
+        </div>
       </main>
-      <LegalFooterBar />
+      <LegalFooterBar compact />
     </div>
   );
 }

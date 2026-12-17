@@ -1,7 +1,6 @@
 import { Check, Copy, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from '../../components/IdssBrandBar';
-import { INSTITUTION_NAME } from '../../domain/bosnianDictionary';
 import { serializeToken, useKioskToken } from '../kiosk/useKioskToken';
 
 export function KioskQrScreen() {
@@ -67,7 +66,7 @@ export function KioskQrScreen() {
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-[#035EA1]">
               <ShieldCheck className="h-4 w-4 shrink-0" />
-              <span>{INSTITUTION_NAME} · Ulazni terminal ULAZ_SKOLA_01</span>
+              <span>Ulazni terminal ULAZ_SKOLA_01</span>
             </div>
 
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[#000000] text-balance">

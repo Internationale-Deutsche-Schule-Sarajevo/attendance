@@ -48,14 +48,14 @@ export function LegalDocumentsModal({
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-7">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#035EA1]">
-              {INSTITUTION_NAME} · Pravni i regulatorni dokumenti
+              Pravni i regulatorni dokumenti
             </p>
             <h2 id="legal-modal-title" className="mt-1 text-lg sm:text-xl font-extrabold text-[#000000]">
               {activeTab === 'terms'
-                ? 'Uslovi korištenja (Terms of Use)'
+                ? 'Uslovi korištenja'
                 : activeTab === 'privacy'
-                  ? 'Politika privatnosti (Privacy Policy)'
-                  : 'Politika kolačića i lokalne pohrane (Cookies)'}
+                  ? 'Politika privatnosti'
+                  : 'Politika kolačića i lokalne pohrane'}
             </h2>
           </div>
           <button
@@ -346,7 +346,7 @@ export function LegalDocumentsModal({
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-[#F7F8FA] px-5 py-3.5 sm:px-7">
           <span className="text-xs text-slate-600">
-            {INSTITUTION_NAME} · Službeni pravni okvir evidencije radnog vremena
+            Službeni pravni okvir evidencije radnog vremena
           </span>
           <button
             type="button"
@@ -417,37 +417,31 @@ export function LegalFooterBar({ compact = false }: LegalFooterBarProps) {
 
       <footer
         className={`no-print w-full border-t border-slate-200 bg-white ${
-          compact ? 'px-4 py-3.5 sm:px-8 lg:px-12' : 'px-4 py-4 sm:px-6 lg:px-10'
+          compact ? 'flex-none px-3 py-1 sm:px-8 lg:px-12' : 'flex-none px-4 py-2 sm:px-6 lg:px-10'
         }`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-[#000000]">{INSTITUTION_NAME}</span>
-            <span aria-hidden="true">·</span>
-            <span>IDSS Attendance PWA · Bosanski jezik (latinica)</span>
-          </div>
-
-          <nav aria-label="Pravni dokumenti" className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center justify-center gap-3 text-[11px] text-slate-600 sm:justify-end">
+          <nav aria-label="Pravni dokumenti" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <button
               type="button"
               onClick={() => openLegalTab('terms')}
               className="font-semibold text-[#035EA1] hover:underline whitespace-nowrap"
             >
-              Uslovi korištenja (Terms)
+              Uslovi korištenja
             </button>
             <button
               type="button"
               onClick={() => openLegalTab('privacy')}
               className="font-semibold text-[#035EA1] hover:underline whitespace-nowrap"
             >
-              Politika privatnosti (Privacy)
+              Politika privatnosti
             </button>
             <button
               type="button"
               onClick={() => openLegalTab('cookies')}
               className="font-semibold text-[#035EA1] hover:underline whitespace-nowrap"
             >
-              Politika kolačića (Cookies)
+              Politika kolačića
             </button>
           </nav>
         </div>
