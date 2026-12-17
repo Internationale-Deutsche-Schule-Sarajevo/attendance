@@ -346,3 +346,8 @@ by the Director himself) and keeps the Apps Script only as a fallback. Recipient
 DL-026 addendum (2026-12-17): sender changed to attendance@idss.ba (Director). Mail from
 direktor@idss.ba to direktor@idss.ba sent from outside was accepted by mail.idss.ba (Resend:
 delivered) but never reached the mailbox. The address is a Worker secret, not in code.
+
+DL-026 status (2026-12-17): **e-mail delivery NOT SOLVED**, parked by the Director. Tried in
+order: Apps Script (Google not in idss.ba SPF), Resend from direktor@ (self-to-self),
+Resend from attendance@, no web links, Chronos-identical HTML only. All "delivered" per
+Resend, none visible in the mailbox. Next: hosting delivery log for mail.idss.ba.

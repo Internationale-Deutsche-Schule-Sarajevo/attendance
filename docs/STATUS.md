@@ -1,8 +1,8 @@
 # STATUS — IDSS Attendance
 
-**Updated:** 2026-12-16
+**Updated:** 2026-12-17
 **Commander:** v1.11.0
-**Current sprint:** Sprint 04 APPROVED, DEPLOYED 2026-12-16 (rules, Worker 4908d9f7, hosting); live setup with the Director pending (sprints/SPRINT_04.md). Sprint 05 PROPOSED (admin centre). UX fixes (198b4f1) deployed with S04.
+**Current sprint:** Sprint 05 APPROVED, DEPLOYED 2026-12-16/17 (rules, Worker bde50267, hosting): admin centre, statistics, person card, per-person work hours, automatic monthly report. Sprint 04 deployed 2026-12-16.
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
@@ -37,6 +37,13 @@ Service account `qr-worker`: roles/datastore.user + roles/firebasecloudmessaging
 `npm audit`: 0 high, 5 moderate (build tooling).
 
 ## Waiting on
+- **OPEN — monthly report e-mail NOT SOLVED (2026-12-17, Director: "zabilježi da je email ne riješen i idemo dalje").**
+  Worker sends through Resend (same account, key and verified idss.ba domain as Chronos;
+  sender attendance@idss.ba; Chronos-style HTML, no links). Resend reports every test as
+  "delivered" to mail.idss.ba, yet none reached direktor@idss.ba (inbox and spam), while
+  Chronos e-mails do arrive. Not tried yet: hosting (Optima / Crohost) delivery log for
+  mail.idss.ba, a full-mailbox search and Outlook rules. Report still reaches staff in the
+  app and by push. Details: DL-026.
 - Director: phone test (KORACI_DIREKTORA.md, Sprint 03 korak 5): camera, scan, push on, test push.
 - Zero cost only (DL-015, corrected by DL-018): no Blaze; QR endpoints on Cloudflare Workers Free in Sprint 02.
 - Director / management / legal counsel (before S05): DL-012 (a)–(e).

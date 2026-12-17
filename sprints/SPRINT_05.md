@@ -68,6 +68,10 @@ secrets in dist. E-mail of the monthly report is off until the Director's step 6
 - Not yet: invitation text with copy button (who has not signed in yet); live check of admin
   screens needs the Director's sign-in.
 
+## Open issue (parked)
+Monthly report e-mail not delivered to mailboxes although Resend reports "delivered" — see
+DL-026 and STATUS. The report itself works in the app and by push.
+
 ## Proposed addition (needs the Director's answers): wall QR screen at the entrance
 See the message of 2026-12-16 — dedicated wall device account (role `kiosk`, may only show
 the QR), full-screen bilingual page with logo and large rotating QR.
