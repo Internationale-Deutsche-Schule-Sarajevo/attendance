@@ -76,6 +76,10 @@ describe('POST /api/admin/person', () => {
     expect((await db.get('employees/empB'))?.role).toBe('management');
     const [log] = await db.queryEquals('admin_actions', { targetUid: 'empB' }, undefined, 10);
     expect(log.detail).toBe('employee → management');
+    // S06: the wall screen role can be set and is excluded from staff control.
+    expect((await person({ uid: 'empB', action: 'role', role: 'kiosk' })).status).toBe(200);
+    expect((await db.get('employees/empB'))?.role).toBe('kiosk');
+    expect((await person({ uid: 'empB', action: 'role', role: 'owner' })).status).toBe(400);
   });
 
   it('sign out of all devices: sessions that started earlier are refused by the server', async () => {

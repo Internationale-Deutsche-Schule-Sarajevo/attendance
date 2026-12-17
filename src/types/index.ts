@@ -1,4 +1,4 @@
-export type UserRole = 'employee' | 'admin' | 'management';
+export type UserRole = 'employee' | 'admin' | 'management' | 'kiosk';
 
 export type PersonCategory =
   | 'NASTAVNO_OSOBLJE'

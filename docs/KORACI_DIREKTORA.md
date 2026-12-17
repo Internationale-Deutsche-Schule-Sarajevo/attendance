@@ -97,3 +97,16 @@ radi tek kada uradite ovaj korak. Sve je besplatno.
    tajnim kodom; kod nigdje ne stoji u kodu ni na GitHubu.
 
 Ko nema ovaj kod, ne može ništa poslati preko skripte; skripta šalje samo na adrese @idss.ba.
+
+## Korak 7 — Tablet na zidu (S06, jednom, oko 15 minuta)
+Potrebno: Android tablet od 10" ili veći, Wi-Fi škole i punjač uključen stalno.
+1. Provjerite da sanduče **attendance@idss.ba** postoji i da ga možete otvoriti, jer na njega stiže link za potvrdu.
+2. Na tabletu otvorite Chrome i adresu **attendance-a35ad.web.app**. Izaberite **Aktivacija**,
+   upišite ime „Zidni ekran ulaz“, adresu attendance@idss.ba i lozinku koju sami odaberete.
+   Potvrdite link iz e-maila, pa se prijavite na tabletu.
+3. Na svom računaru otvorite **Administracija → Zaposlenici i režimi**, kliknite „Zidni ekran ulaz“,
+   pa pod **Uloga** izaberite **Zidni ekran (samo QR kod)** i kliknite **Sačuvaj ulogu**.
+4. Na tabletu zatvorite i ponovo otvorite stranicu. Pojavit će se veliki QR kod. Dodirnite **Puni ekran**.
+5. Postavke tableta: ekran se ne gasi dok je na punjaču (Postavke → Ekran → Isključivanje ekrana → najduže;
+   ili „Ostani budan“), te po želji **Zakačivanje aplikacije** (Pin), da niko ne izlazi iz Chromea.
+6. Probajte: skenirajte kod svojim telefonom.

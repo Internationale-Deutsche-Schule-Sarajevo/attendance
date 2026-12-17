@@ -2,7 +2,7 @@
  * IDSS Attendance QR API — Cloudflare Worker (Sprint 02, DL-018).
  *
  * Routes:  GET  /api/health
- *          GET  /api/qr/token?kioskId=…   (active admin / management)
+ *          GET  /api/qr/token?kioskId=…   (active admin / management / wall screen account)
  *          POST /api/qr/validate          (active @idss.ba employee)
  *          POST /api/push/test            (active admin: test push to own devices, S03)
  *          POST /api/push/correction      (author of a fresh correction request → push to admins)

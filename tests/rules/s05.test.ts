@@ -32,6 +32,11 @@ describe('employees: archive and sign-out fields', () => {
     await assertFails(getDocs(collection(db('employeeA'), 'qr_events')));
     await assertFails(updateDoc(doc(db('employeeA'), 'employees/empA'), { fullName: 'Ana Nova', updatedAt: now() }));
   });
+  it('wall screen role (S06) passes the shape check; unknown roles do not', async () => {
+    await assertSucceeds(updateDoc(doc(db('admin'), 'employees/empA'), { role: 'kiosk', updatedAt: now() }));
+    await assertFails(updateDoc(doc(db('admin'), 'employees/empA'), { role: 'owner', updatedAt: now() }));
+  });
+
   it('archived profile with valid types is accepted by the shape check', async () => {
     await seed('employees/empB', employee('empB', 'boris@idss.ba', { archived: true, active: false, sessionsValidAfter: SEEDED_AT }, SEEDED_AT));
     await assertSucceeds(getDoc(doc(db('admin'), 'employees/empB')));

@@ -113,7 +113,8 @@ export async function loadControl(db: Firestore, years: number[]) {
     db.get('settings/preschool_calendar'),
     db.get('settings/work_rules'),
   ]);
-  const employees = allEmployees.filter((e) => e.archived !== true);
+  // The wall screen account (S06) is not staff: never in control, reports or reminders.
+  const employees = allEmployees.filter((e) => e.archived !== true && e.role !== 'kiosk');
   const stored = Array.isArray(calendar?.nonWorkingDays) ? (calendar?.nonWorkingDays as unknown[]) : [];
   const nonWorkingDays = new Set([
     ...stored.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)),

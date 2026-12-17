@@ -1,10 +1,11 @@
 /** Person actions of the admin centre (S05, DL-024), run by the QR Worker and logged there. */
+import type { UserRole } from '../types';
 import { auth } from './firebase/client';
 import { qrApiUrl } from './qrApi';
 
 export type PersonAction = 'block' | 'unblock' | 'role' | 'archive' | 'restore' | 'signout' | 'delete';
 
-export async function runPersonAction(uid: string, action: PersonAction, role?: 'employee' | 'admin' | 'management'): Promise<{ devicesRemoved: number }> {
+export async function runPersonAction(uid: string, action: PersonAction, role?: UserRole): Promise<{ devicesRemoved: number }> {
   const user = auth.currentUser;
   if (!user) throw new Error('Prijavite se ponovo.');
   const res = await fetch(qrApiUrl('/api/admin/person'), {

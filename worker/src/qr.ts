@@ -89,7 +89,7 @@ export async function issueKioskToken(
   kioskIdRaw: string | null,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const profile = await loadProfile(ctx.db, uid);
-  if (!profile || profile.active !== true || (profile.role !== 'admin' && profile.role !== 'management')) {
+  if (!profile || profile.active !== true || !['admin', 'management', 'kiosk'].includes(String(profile.role))) {
     return {
       status: 403,
       body: { error: 'Samo aktivan administrator ili ovlašteni kiosk terminal može generisati ulazni QR kod.' },
@@ -186,7 +186,8 @@ async function recordInTransaction(
 ): Promise<TxOutcome> {
   const { db } = ctx;
   const profile = await loadProfile(db, p.uid, tx);
-  if (!profile || profile.active !== true) return { kind: 'reject', code: 'NEOVLASTEN_RACUN' };
+  // S06: the wall screen account only shows the QR; it never records attendance.
+  if (!profile || profile.active !== true || profile.role === 'kiosk') return { kind: 'reject', code: 'NEOVLASTEN_RACUN' };
 
   const usedId = `${p.uid}_${p.qr.tokenId}`;
   const eventId = `qr_${p.uid}_${p.qr.tokenId}`;

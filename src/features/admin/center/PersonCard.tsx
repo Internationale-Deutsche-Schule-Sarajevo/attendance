@@ -306,7 +306,7 @@ export function PersonCard({
               <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#000000]">
                 Uloga
                 <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs min-h-[44px]">
-                  {(['employee', 'management', 'admin'] as const).map((r) => (
+                  {(['employee', 'management', 'admin', 'kiosk'] as const).map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABELS[r]}
                     </option>

@@ -41,6 +41,7 @@ import {
   testFirestoreConnection,
 } from './lib/firebase/client';
 import { signalFeedback } from './lib/feedback';
+import { KioskWall } from './features/kiosk/KioskWall';
 import type {
   AuditCorrection,
   CorrectionRequest,
@@ -469,6 +470,9 @@ function AttendanceShell() {
       />
     );
   }
+
+  // S06: the wall screen account sees only the full-screen entrance QR.
+  if (employeeProfile.role === 'kiosk') return <KioskWall onSignOut={handleSignOut} />;
 
   const canAccessAdmin = employeeProfile.role === 'admin' || employeeProfile.role === 'management';
   const currentRegime = regimes.find((r) => r.regimeId === employeeProfile.recordingRegimeId);

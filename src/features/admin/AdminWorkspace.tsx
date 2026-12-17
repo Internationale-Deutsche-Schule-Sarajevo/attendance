@@ -94,7 +94,7 @@ type AdminTab =
 
 export function AdminWorkspace({
   currentUser,
-  employees,
+  employees: allEmployees,
   regimes,
   qrEvents,
   rejectedAttempts,
@@ -104,6 +104,8 @@ export function AdminWorkspace({
   monthlyDeliveries,
   onRefresh,
 }: AdminWorkspaceProps) {
+  // S06: the wall screen account is not staff; it appears only in the full people list.
+  const employees = allEmployees.filter((e) => e.role !== 'kiosk');
   const isReadOnlyManagement = currentUser.role === 'management';
   // A tapped push notification opens /?tab=attention (DL-020).
   const [activeTab, setActiveTab] = useState<AdminTab>(() =>
@@ -147,7 +149,7 @@ export function AdminWorkspace({
   });
   const [savingDelivery, setSavingDelivery] = useState(false);
   const [personUid, setPersonUid] = useState<string | null>(null);
-  const person = personUid ? employees.find((e) => e.uid === personUid) ?? null : null;
+  const person = personUid ? allEmployees.find((e) => e.uid === personUid) ?? null : null;
 
   const todayKey = getTodaySarajevoDateKey();
   const activeEmployees = employees.filter((e) => e.active);
@@ -831,7 +833,7 @@ export function AdminWorkspace({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {employees.map((emp) => (
+                    {allEmployees.map((emp) => (
                       <tr key={emp.uid}>
                         <td className="py-2.5 pr-3 font-semibold text-[#000000]">
                           <button type="button" onClick={() => setPersonUid(emp.uid)} className="text-left text-[#035EA1] hover:underline">

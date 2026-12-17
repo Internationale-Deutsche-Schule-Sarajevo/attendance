@@ -30,6 +30,7 @@ beforeEach(async () => {
   await seedEmployee('empA');
   await seedEmployee('empB');
   await seedEmployee('gone1', { active: false });
+  await seedEmployee('wall1', { role: 'kiosk' });
   await seed('recording_regimes/reg-redovno-08h', {
     regimeId: 'reg-redovno-08h',
     name: 'Redovno radno vrijeme (40h sedmično)',
@@ -92,8 +93,8 @@ describe('authentication', () => {
 });
 
 describe('kiosk token', () => {
-  it('active admin and management get a signed token; employee and deactivated do not', async () => {
-    for (const uid of ['admin1', 'mgmt1']) {
+  it('active admin, management and the wall screen account get a signed token; employee and deactivated do not', async () => {
+    for (const uid of ['admin1', 'mgmt1', 'wall1']) {
       const r = await call('GET', '/api/qr/token?kioskId=ULAZ_SKOLA_01', { token: await idToken(uid) });
       expect(r.status).toBe(200);
       expect(String(r.body.sig)).toMatch(/^[0-9a-f]{64}$/);
@@ -168,6 +169,8 @@ describe('scan validation', () => {
     const qr = await kioskQr();
     expect((await scan('gone1', qr)).body.reasonCode).toBe('NEOVLASTEN_RACUN');
     expect((await scan('nobody', qr)).body.reasonCode).toBe('NEOVLASTEN_RACUN');
+    expect((await scan('wall1', qr)).body.reasonCode).toBe('NEOVLASTEN_RACUN'); // S06: wall screen never records
+    expect(await events('wall1')).toHaveLength(0);
     expect(await events('gone1')).toHaveLength(0);
   });
 

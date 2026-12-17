@@ -102,7 +102,7 @@ service cloud.firestore {
         && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
         && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
         && data.personCategory in ['NASTAVNO_OSOBLJE', 'ADMINISTRATIVNO_OSOBLJE', 'TEHNICKO_OSOBLJE', 'UPRAVA', 'VANJSKI_SARADNIK']
-        && data.role in ['employee', 'admin', 'management']
+        && data.role in ['employee', 'admin', 'management', 'kiosk']
         && isValidId(data.recordingRegimeId)
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
         && data.active is bool

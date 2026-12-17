@@ -17,7 +17,7 @@ export const PersonCategorySchema = z.enum([
   'VANJSKI_SARADNIK',
 ]);
 
-export const UserRoleSchema = z.enum(['employee', 'admin', 'management']);
+export const UserRoleSchema = z.enum(['employee', 'admin', 'management', 'kiosk']);
 
 export const QrEventTypeSchema = z.enum(['DOLAZAK', 'IZLAZAK', 'POVRATAK']);
 

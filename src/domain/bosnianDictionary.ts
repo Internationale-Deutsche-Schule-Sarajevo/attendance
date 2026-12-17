@@ -24,6 +24,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   employee: 'Zaposlenik',
   admin: 'Administrator evidencije',
   management: 'Uprava / ovlašteni pregled',
+  kiosk: 'Zidni ekran (samo QR kod)',
 };
 
 export const PERSON_CATEGORY_LABELS: Record<PersonCategory, string> = {

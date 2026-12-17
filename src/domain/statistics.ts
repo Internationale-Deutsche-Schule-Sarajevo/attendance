@@ -9,6 +9,7 @@ import type { DailyRecord, QrEventRecord } from '../types';
 export interface StatsEmployee extends ControlEmployee {
   active: boolean;
   archived?: boolean;
+  role?: string;
 }
 
 export interface StatsRegime {
@@ -267,7 +268,7 @@ export function todayBoard(params: {
   sources: ControlSources;
 }): TodayRow[] {
   const { todayKey, nowHHmm, regimes, sources } = params;
-  const people = params.employees.filter((e) => e.active && !e.archived);
+  const people = params.employees.filter((e) => e.active && !e.archived && e.role !== 'kiosk');
   const requiresQr = new Map(regimes.map((r) => [r.regimeId, r.requiresQrPresence]));
   const { dayStatusFor, lessonsBy, workStartBy } = dayControl(todayKey, people, sources);
   const eventsOf = new Map<string, StatsData['events']>();

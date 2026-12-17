@@ -351,3 +351,16 @@ DL-026 status (2026-12-17): **e-mail delivery NOT SOLVED**, parked by the Direct
 order: Apps Script (Google not in idss.ba SPF), Resend from direktor@ (self-to-self),
 Resend from attendance@, no web links, Chronos-identical HTML only. All "delivered" per
 Resend, none visible in the mailbox. Next: hosting delivery log for mail.idss.ba.
+
+## DL-027 — Wall screen at the entrance: account with role `kiosk` (2026-12-17)
+Director: tablet on the wall at the entrance shows the QR; account "attendance@idss.ba".
+- New role `kiosk` ("Zidni ekran (samo QR kod)"), set by the admin in the person card (Worker,
+  logged in `admin_actions`). The account signs up like any employee and is then switched.
+- It may only request the entrance QR token (`/api/qr/token`). Its scans are refused
+  (`NEOVLASTEN_RACUN`). It sees no staff data and no menus: the app opens a full-screen
+  bilingual (BS/DE) page with logo, school name, clock and the rotating QR.
+- It is not staff: excluded from daily control, statistics, monthly reports and reminders
+  (Worker `loadControl`, client lists); it stays visible in the full people list.
+- Screen stays on via Screen Wake Lock where supported. On a network error the code retries
+  every 5 s and shows a red notice. Sign-out needs two taps, so passers-by cannot end it by accident.
+- Zero cost: any Android tablet ≥ 10" with Chrome, Wi-Fi, permanent power.

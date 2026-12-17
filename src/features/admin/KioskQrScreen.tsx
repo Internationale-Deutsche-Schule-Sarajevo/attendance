@@ -1,97 +1,25 @@
 import { Check, Copy, RefreshCw, ShieldCheck } from 'lucide-react';
-import QRCode from 'qrcode';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { IdssAccentStripe, IdssLogo } from '../../components/IdssBrandBar';
 import { INSTITUTION_NAME } from '../../domain/bosnianDictionary';
-import { auth } from '../../lib/firebase/client';
-import { qrApiUrl } from '../../lib/qrApi';
-import type { SignedQrTokenPayload } from '../../types';
+import { serializeToken, useKioskToken } from '../kiosk/useKioskToken';
 
 export function KioskQrScreen() {
-  const [tokenPayload, setTokenPayload] = useState<(SignedQrTokenPayload & { ttlSeconds: number }) | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [secondsLeft, setSecondsLeft] = useState<number>(45);
-  const [error, setError] = useState<string | null>(null);
+  const { token: tokenPayload, qrDataUrl, secondsLeft, progressPct, error: fetchError, refresh: fetchNewQrToken } = useKioskToken(360);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const fetchNewQrToken = useCallback(async () => {
-    setError(null);
-    try {
-      const currentUser = auth.currentUser;
-      if (!currentUser) return;
-      const idToken = await currentUser.getIdToken();
-      const resp = await fetch(`${qrApiUrl('/api/qr/token')}?kioskId=ULAZ_SKOLA_01`, {
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
-      });
-      if (!resp.ok) {
-        throw new Error('Neuspjelo izdavanje dinamičkog QR koda sa servera.');
-      }
-      const data = (await resp.json()) as SignedQrTokenPayload & { ttlSeconds: number };
-      setTokenPayload(data);
-      const serialized = JSON.stringify({
-        v: data.v,
-        tokenId: data.tokenId,
-        kioskId: data.kioskId,
-        issuedAtMs: data.issuedAtMs,
-        expiresAtMs: data.expiresAtMs,
-        sig: data.sig,
-      });
-      const url = await QRCode.toDataURL(serialized, {
-        width: 360,
-        margin: 2,
-        color: {
-          dark: '#000000',
-          light: '#FFFFFF',
-        },
-      });
-      setQrDataUrl(url);
-      setSecondsLeft(Math.max(1, Math.round((data.expiresAtMs - Date.now()) / 1000)));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Greška pri generisanju QR koda.');
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchNewQrToken();
-    const refreshTimer = window.setInterval(() => {
-      void fetchNewQrToken();
-    }, 35_000);
-    return () => window.clearInterval(refreshTimer);
-  }, [fetchNewQrToken]);
-
-  useEffect(() => {
-    const countdown = window.setInterval(() => {
-      if (!tokenPayload) return;
-      const rem = Math.max(0, Math.ceil((tokenPayload.expiresAtMs - Date.now()) / 1000));
-      setSecondsLeft(rem);
-    }, 500);
-    return () => window.clearInterval(countdown);
-  }, [tokenPayload]);
+  const error = copyError ?? fetchError;
 
   const copyPayload = async () => {
     if (!tokenPayload) return;
-    const serialized = JSON.stringify({
-      v: tokenPayload.v,
-      tokenId: tokenPayload.tokenId,
-      kioskId: tokenPayload.kioskId,
-      issuedAtMs: tokenPayload.issuedAtMs,
-      expiresAtMs: tokenPayload.expiresAtMs,
-      sig: tokenPayload.sig,
-    });
     try {
-      await navigator.clipboard.writeText(serialized);
+      await navigator.clipboard.writeText(serializeToken(tokenPayload));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError('Preglednik nije dozvolio automatsko kopiranje u međuspremnik.');
+      setCopyError('Preglednik nije dozvolio automatsko kopiranje u međuspremnik.');
     }
   };
-
-  const progressPct = tokenPayload
-    ? Math.max(0, Math.min(100, Math.round((secondsLeft / Math.max(1, tokenPayload.ttlSeconds)) * 100)))
-    : 100;
 
   return (
     <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white">

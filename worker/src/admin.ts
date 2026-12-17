@@ -11,7 +11,7 @@ import { SERVER_TIME, type Firestore, type Write } from './firestore';
 export type PersonAction = 'block' | 'unblock' | 'role' | 'archive' | 'restore' | 'signout' | 'delete';
 
 const ACTIONS: readonly PersonAction[] = ['block', 'unblock', 'role', 'archive', 'restore', 'signout', 'delete'];
-const ROLES = ['employee', 'admin', 'management'] as const;
+const ROLES = ['employee', 'admin', 'management', 'kiosk'] as const;
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
 
 export const ACTION_LABELS: Record<PersonAction, string> = {
