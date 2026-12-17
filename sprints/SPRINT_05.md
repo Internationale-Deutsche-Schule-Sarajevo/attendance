@@ -71,7 +71,7 @@ secrets in dist. E-mail of the monthly report is off until the Director's step 6
 ## Post-deploy additions (2026-12-17)
 - Worker bde50267: report e-mail via Resend, HTML only in Chronos form, no web links (DL-026).
 - Staff directory: invitation box for people on the list without an account. Copy text and
-  copy addresses (Bcc). The Director sends it himself from Outlook. Not deployed yet (hosting).
+  copy addresses (Bcc). The Director sends it himself from Outlook. Hosting deployed 2026-12-17 (Director: "Objavi"; live bundle index-BKN-biSz.js read back).
 
 ## Lessons
 - "Delivered" from a mail API only means the receiving server accepted the mail. It does not
