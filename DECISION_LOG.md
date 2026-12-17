@@ -381,3 +381,4 @@ information large and visible at once; listed texts removed.
 - Checked with fictional data (`npm run ui-demo`, emulators only) at 360×640, 375×812,
   768×1024, 1280×720 and 1920×1080: page height = screen height in every case.
 - Deployed 2026-12-17 (Director: "Objavi"): hosting bundle index-CNRh-yHF.js; read back: new layout present, removed note absent, no emulator code in the build.
+- Wall screen fix (2026-12-17, Director's phone screenshot): text overflowed and the buttons covered the QR on a phone with browser bars. The QR is now the largest square that fits the space left (ResizeObserver); short landscape screens get smaller text. Checked at 360x660, 412x780, 800x1280, 1280x800, 1024x600, 740x360, 800x400.
