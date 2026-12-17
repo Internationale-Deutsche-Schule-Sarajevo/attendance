@@ -342,3 +342,7 @@ already sends through Resend with idss.ba verified (DKIM `resend._domainkey`, `s
 The Worker now prefers Resend (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` as Worker secrets, set
 by the Director himself) and keeps the Apps Script only as a fallback. Recipients limited to
 @idss.ba. Cost 0 (Resend free tier: 100 e-mails a day, 3,000 a month).
+
+DL-026 addendum (2026-12-17): sender changed to attendance@idss.ba (Director). Mail from
+direktor@idss.ba to direktor@idss.ba sent from outside was accepted by mail.idss.ba (Resend:
+delivered) but never reached the mailbox. The address is a Worker secret, not in code.
