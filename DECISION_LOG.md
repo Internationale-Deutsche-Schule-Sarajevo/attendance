@@ -380,3 +380,4 @@ information large and visible at once; listed texts removed.
   person category on the employee screen, the sign-in "about the system" section.
 - Checked with fictional data (`npm run ui-demo`, emulators only) at 360×640, 375×812,
   768×1024, 1280×720 and 1920×1080: page height = screen height in every case.
+- Deployed 2026-12-17 (Director: "Objavi"): hosting bundle index-CNRh-yHF.js; read back: new layout present, removed note absent, no emulator code in the build.
