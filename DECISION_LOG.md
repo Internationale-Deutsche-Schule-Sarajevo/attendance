@@ -402,3 +402,4 @@ Director: "Kreni sa sanacijom". The audit report itself stays outside the public
 - Deployed 2026-12-18 (Director: "Objavi"): F-03 — rules (read back identical, backup_status), Worker ff107997, hosting assets/index-BKVvg5-3.js.
 - Deployed 2026-12-18 (Director: "Objavi"): PWA auto-update (7f3af01), hosting bundle index-CrfeOoFe.js; read back: /, /index.html, /sw.js no-cache.
 - F-05/F-08 (2026-12-18): self-registration only as plain employee (category/regime/department fixed, plain name, no self-rename); every admin change of a daily record needs its audit entry in the same batch (lastAuditId), own record included; app path for admin alternative QR entries closed. Audit probes A1a, A2, A3a, A3b now DENIED, all other probes unchanged. Terminology: user-visible "Odlazak" unified to "Izlazak" (Director).
+- Deployed 2026-12-18 (Director: "Objavi"): F-05/F-08 + Izlazak wording — rules (read back identical), Worker bd3050c4, hosting assets/index-PQqkTGTL.js.
