@@ -63,7 +63,7 @@ export interface TokenDoc {
   token: string;
 }
 
-async function activeAdminTokens(db: Firestore): Promise<{ admins: Set<string>; tokens: TokenDoc[] }> {
+export async function activeAdminTokens(db: Firestore): Promise<{ admins: Set<string>; tokens: TokenDoc[] }> {
   const admins = new Set(
     (await db.queryEquals('employees', { role: 'admin', active: true }, undefined, 100)).map((e) => String(e.uid)),
   );

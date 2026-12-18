@@ -15,7 +15,7 @@ import { dayControl, displayName } from '../../src/domain/teachingControl';
 import { computeAnomaliesForDays, daysOfMonth } from '../../src/features/admin/monthAnomalies';
 import type { DailyRecord, EmployeeProfile, QrEventRecord, QrRejectedAttempt, RecordingRegime } from '../../src/types';
 import { SERVER_TIME, type Firestore, type Plain } from './firestore';
-import { controlEmployee, deliver, loadControl, type PushSender, type TokenDoc } from './push';
+import { activeAdminTokens, controlEmployee, deliver, loadControl, type PushSender, type TokenDoc } from './push';
 import { sarajevoParts } from './qr';
 
 export const MONTHLY_JOB_HOUR = 7;
@@ -46,6 +46,30 @@ export interface MonthlyJobResult {
   revised: number;
   reminded: number;
   mailed: number;
+  /** Audit F-03: admins were reminded to download the monthly backup. */
+  backupReminded?: boolean;
+}
+
+/** Days after which the admins are reminded to download a full backup (audit F-03, DL-029). */
+export const BACKUP_REMINDER_DAYS = 30;
+
+/** Once a month at most: push to admins when the last full backup is older than 30 days. */
+export async function remindBackup(ctx: MonthlyContext, dateKey: string): Promise<boolean> {
+  const status = await ctx.db.get('settings/backup_status');
+  const last = Date.parse(String(status?.lastBackupAt ?? ''));
+  if (Number.isFinite(last) && ctx.now().getTime() - last < BACKUP_REMINDER_DAYS * 86_400_000) return false;
+  try {
+    await ctx.db.commit([{ docPath: `push_log/backup-${dateKey.slice(0, 7)}`, mode: 'create', data: { kind: 'BACKUP_REMINDER', sentAt: ctx.now() } }]);
+  } catch {
+    return false; // already reminded this month
+  }
+  const { tokens } = await activeAdminTokens(ctx.db);
+  await deliver(ctx, tokens, {
+    title: 'Attendance: rezervna kopija baze',
+    body: 'Prošlo je više od mjesec dana od zadnje rezervne kopije. Otvorite Statistika → Rezervna kopija baze i sačuvajte datoteku na školskom računaru.',
+    link: '/?tab=stats',
+  });
+  return true;
 }
 
 /** Apps Script web app (docs/apps-script/MonthlyMail.gs) — the secret proves the caller. */
@@ -159,6 +183,7 @@ export async function runMonthlyJob(ctx: MonthlyContext, opts: { force?: boolean
   const result: MonthlyJobResult = { ran: false, dateKey, monthKey, delivered: 0, revised: 0, reminded: 0, mailed: 0 };
   if (!opts.force && Number(localTimeHHmm.slice(0, 2)) !== MONTHLY_JOB_HOUR) return result;
   result.ran = true;
+  result.backupReminded = await remindBackup(ctx, dateKey).catch(() => false);
   const db = ctx.db;
   const appUrl = `${opts.appUrl ?? 'https://attendance-a35ad.web.app'}${REPORT_LINK}`;
 

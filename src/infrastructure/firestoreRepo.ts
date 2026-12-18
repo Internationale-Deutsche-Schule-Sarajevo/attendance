@@ -14,6 +14,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { readFullBackup, writeBackupStatus } from './backupRepo';
 import {
   createInitialCategoryStates,
   getCurrentMonthKey,
@@ -947,4 +948,22 @@ export async function fetchArchive(from: string, to: string): Promise<ArchiveBun
     monthly_deliveries: deliveries.filter((d) => d.monthKey >= fromM && d.monthKey <= toM),
     admin_actions: actions,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Audit F-03 (DL-029): full database backup by an admin (restorable JSON).
+// ---------------------------------------------------------------------------
+
+export const fetchFullBackup = (): Promise<Record<string, Record<string, unknown>>> => readFullBackup(db);
+export const markBackupDone = (uid: string, docCount: number): Promise<void> => writeBackupStatus(db, uid, docCount);
+
+export async function fetchBackupStatus(): Promise<{ lastBackupAt?: Date; docCount?: number } | null> {
+  try {
+    const s = await getDoc(doc(db, 'settings', 'backup_status'));
+    if (!s.exists()) return null;
+    const d = s.data() as { lastBackupAt?: { toDate?: () => Date }; docCount?: number };
+    return { lastBackupAt: d.lastBackupAt?.toDate?.(), docCount: d.docCount };
+  } catch {
+    return null;
+  }
 }

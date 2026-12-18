@@ -397,3 +397,5 @@ Director: "Kreni sa sanacijom". The audit report itself stays outside the public
 - Rejected by the Director for F-01: accepting scans only from the school's internet address
   (phones at the entrance may not have the school Wi-Fi).
 - Not yet published: needs the Director's go (rules + Worker).
+- Deployed 2026-12-18 (Director: "Objavi"): rules (read back identical, qr_days server-only), Worker version 6e98fef2 with RATE_LIMITER; CORS read back without localhost. F-01: Director keeps the current wall-QR method (accepted risk). F-03: manual monthly backup chosen.
+- F-03 (2026-12-18): full restorable backup (`src/domain/backup.ts`, button "Rezervna kopija baze"), `settings/backup_status`, monthly admin push when older than 30 days, restore script `scripts/restore-backup.ts`. Restore tested on the emulator: backup → wipe → restore → identical (tests/rules/backup.test.ts).

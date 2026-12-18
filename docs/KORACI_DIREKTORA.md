@@ -110,3 +110,13 @@ Potrebno: Android tablet od 10" ili veći, Wi-Fi škole i punjač uključen stal
 5. Postavke tableta: ekran se ne gasi dok je na punjaču (Postavke → Ekran → Isključivanje ekrana → najduže;
    ili „Ostani budan“), te po želji **Zakačivanje aplikacije** (Pin), da niko ne izlazi iz Chromea.
 6. Probajte: skenirajte kod svojim telefonom.
+
+## Korak 8 — Mjesečna rezervna kopija baze
+
+1. Administracija → **Statistika** → dugme **Rezervna kopija baze**.
+2. Preuzeta datoteka `idss_attendance_kopija_GGGG-MM-DD.json` se čuva na školskom računaru
+   (ne na privatnom telefonu, ne u javnim folderima). Sadrži lične podatke zaposlenih.
+3. Pored dugmeta piše datum zadnje kopije; crveno znači da je starija od mjesec dana.
+4. Ako se kopija ne preuzme 30 dana, administratori u 07:00 dobiju obavještenje (jednom mjesečno).
+5. Obnova iz kopije: radi je tehnička podrška skriptom `scripts/restore-backup.ts`, samo uz
+   izričito odobrenje direktora. Postojeći zapisi se nikad ne prepisuju bez posebne oznake.

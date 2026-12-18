@@ -102,6 +102,20 @@ describe('automatic monthly report', () => {
     await seed('qr_events/ev-b', { eventId: 'ev-b', employeeId: 'empA', dateKey: '2027-01-15', eventType: 'IZLAZAK', serverTimestampIso: '2027-01-15T15:05:00.000Z' });
   });
 
+  it('audit F-03: admins get one backup reminder a month while no backup is newer than 30 days', async () => {
+    await tok('adm1', 'admin1');
+    at('2027-02-01T06:00:00.000Z');
+    expect((await scheduledMonthly(env, { now, send, mail })).backupReminded).toBe(true);
+    const reminders = () => sent.filter((x) => x.message.link === '/?tab=stats');
+    expect(reminders().map((x) => x.token)).toEqual([expect.stringMatching(/^device-token-adm1/)]);
+    at('2027-02-02T06:00:00.000Z');
+    expect((await scheduledMonthly(env, { now, send, mail })).backupReminded).toBe(false); // once a month
+    await seed('settings/backup_status', { lastBackupAt: new Date('2027-02-20T10:00:00.000Z'), by: 'admin1', docCount: 50 });
+    at('2027-03-01T06:00:00.000Z');
+    expect((await scheduledMonthly(env, { now, send, mail })).backupReminded).toBe(false); // fresh backup
+    expect(reminders()).toHaveLength(1);
+  });
+
   it('runs only at 07:00 Sarajevo', async () => {
     at('2027-02-01T07:00:00.000Z'); // 08:00 local
     expect((await scheduledMonthly(env, { now, send, mail })).ran).toBe(false);

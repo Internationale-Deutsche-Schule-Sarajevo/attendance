@@ -107,10 +107,11 @@ export function AdminWorkspace({
   // S06: the wall screen account is not staff; it appears only in the full people list.
   const employees = allEmployees.filter((e) => e.role !== 'kiosk');
   const isReadOnlyManagement = currentUser.role === 'management';
-  // A tapped push notification opens /?tab=attention (DL-020).
-  const [activeTab, setActiveTab] = useState<AdminTab>(() =>
-    new URLSearchParams(window.location.search).get('tab') === 'attention' ? 'attention' : 'dashboard',
-  );
+  // A tapped push notification opens /?tab=attention (DL-020) or /?tab=stats (backup reminder, DL-029).
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t === 'attention' || t === 'stats' ? t : 'dashboard';
+  });
   // S04 (DL-022): calendar, timetable versions and teacher links, shared by the tabs.
   const control = useControlSources();
   const [teachingSection, setTeachingSection] = useState<'control' | 'timetable' | 'calendar' | 'preschool' | 'staff'>('control');

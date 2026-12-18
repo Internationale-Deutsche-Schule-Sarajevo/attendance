@@ -17,7 +17,9 @@ import {
   type PersonStats,
   type StatsTotals,
 } from '../../../domain/statistics';
-import { fetchArchive, fetchAttendanceRange } from '../../../infrastructure/firestoreRepo';
+import { backupJson } from '../../../domain/backup';
+import { fetchArchive, fetchAttendanceRange, fetchBackupStatus, fetchFullBackup, markBackupDone } from '../../../infrastructure/firestoreRepo';
+import { auth } from '../../../lib/firebase/client';
 import type { CorrectionRequest, EmployeeProfile, RecordingRegime } from '../../../types';
 import { computeAnomaliesForDays, type MonthData } from '../monthAnomalies';
 import type { ControlState } from '../useControlSources';
@@ -171,6 +173,29 @@ export function StatisticsCenter({
     }
   };
 
+  // Audit F-03 (DL-029): full, restorable backup of the whole database; reminded monthly.
+  const [backingUp, setBackingUp] = useState(false);
+  const [lastBackup, setLastBackup] = useState<Date | null | undefined>(undefined);
+  useEffect(() => {
+    void fetchBackupStatus().then((s) => setLastBackup(s?.lastBackupAt ?? null));
+  }, []);
+  const exportBackup = async () => {
+    setBackingUp(true);
+    setError(null);
+    try {
+      const docs = await fetchFullBackup();
+      const stamp = getTodaySarajevoDateKey();
+      downloadBlob(new Blob([backupJson(docs, new Date().toISOString())], { type: 'application/json' }), `idss_attendance_kopija_${stamp}.json`);
+      const uid = auth.currentUser?.uid;
+      if (uid) await markBackupDone(uid, Object.keys(docs).length).catch(() => undefined);
+      setLastBackup(new Date());
+    } catch {
+      setError('Rezervna kopija nije preuzeta. Provjerite internet vezu i pokušajte ponovo.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
   const exportPdf = () =>
     void exportToPdf(
       `statistika_${from}_${lastDay}`,
@@ -211,6 +236,20 @@ export function StatisticsCenter({
             <button type="button" onClick={() => void exportArchive()} disabled={archiving} className={btn} title="Svi zapisi perioda: Excel (svaka zbirka svoja tabela) i JSON">
               <Download className="h-4 w-4" /> {archiving ? 'Pripremam arhivu…' : 'Puna arhiva (Excel + JSON)'}
             </button>
+            <button
+              type="button"
+              onClick={() => void exportBackup()}
+              disabled={backingUp}
+              className={btn}
+              title="Cijela baza u jednoj datoteci, iz koje se sistem može obnoviti. Čuvajte je na školskom računaru."
+            >
+              <Download className="h-4 w-4" /> {backingUp ? 'Pripremam kopiju…' : 'Rezervna kopija baze'}
+            </button>
+            {lastBackup !== undefined && (
+              <span className={`self-center text-xs ${!lastBackup || Date.now() - lastBackup.getTime() > 31 * 86_400_000 ? 'font-bold text-[#E8262C]' : 'text-slate-600'}`}>
+                {lastBackup ? `Zadnja kopija: ${lastBackup.toLocaleDateString('de-DE')}` : 'Kopija još nije preuzeta'}
+              </span>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label="Period">
