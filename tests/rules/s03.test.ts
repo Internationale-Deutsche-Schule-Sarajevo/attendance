@@ -71,3 +71,13 @@ describe('Zaključaj mjesec write path', () => {
     await assertFails(updateDoc(doc(db('employeeB'), `daily_records/empB_${DATE_KEY}`), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
   });
 });
+
+describe('audit F-14: the wall screen account', () => {
+  it('cannot file correction requests or register push devices; staff still can', async () => {
+    await seed('employees/empA', { ...(await import('./fixtures')).employee('empA', 'ana@idss.ba', { role: 'kiosk' }, SEEDED_AT) });
+    const { correctionRequest } = await import('./fixtures');
+    await assertFails(setDoc(doc(db('employeeA'), 'correction_requests/k1'), correctionRequest('k1', 'empA')));
+    await assertFails(setDoc(doc(db('employeeA'), 'push_tokens/k1'), token('k1', 'empA')));
+    await assertSucceeds(setDoc(doc(db('employeeB'), 'correction_requests/b1'), correctionRequest('b1', 'empB')));
+  });
+});

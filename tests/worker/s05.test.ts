@@ -54,6 +54,16 @@ describe('POST /api/admin/person', () => {
     expect((await call('POST', '/api/admin/person', { body: { uid: 'empB', action: 'block' } })).status).toBe(401);
   });
 
+  it('audit F-07: another admin (the Director) cannot be blocked, demoted, archived, deleted or signed out', async () => {
+    await seedEmployee('dir1', { role: 'admin' });
+    for (const action of ['block', 'archive', 'delete', 'signout']) {
+      expect((await person({ uid: 'dir1', action })).status).toBe(409);
+    }
+    expect((await person({ uid: 'dir1', action: 'role', role: 'employee' })).status).toBe(409);
+    expect(await db.get('employees/dir1')).toMatchObject({ role: 'admin', active: true });
+    expect(await db.queryEquals('admin_actions', { targetUid: 'dir1' }, undefined, 10)).toHaveLength(0);
+  });
+
   it('archive keeps the profile (blocked + archived); unblock of an archived person is refused', async () => {
     expect((await person({ uid: 'empA', action: 'archive' })).status).toBe(200);
     expect(await db.get('employees/empA')).toMatchObject({ active: false, archived: true });

@@ -58,6 +58,11 @@ export async function personAction(ctx: AdminContext, callerUid: string, body: u
   }
   const target = await ctx.db.get(`employees/${uid}`);
   if (!target) return { status: 404, body: { error: 'Osoba nije pronađena.' } };
+  // Audit F-07 (DL-029): no admin can block, demote, archive, delete or sign out another admin;
+  // that is done only by the system owner in the Firebase Console.
+  if (target.role === 'admin' && uid !== callerUid && action !== 'unblock' && action !== 'restore') {
+    return { status: 409, body: { error: 'Drugog administratora može mijenjati samo vlasnik sistema (Firebase konzola).' } };
+  }
 
   const writes: Write[] = [];
   const update = (data: Record<string, unknown>) =>

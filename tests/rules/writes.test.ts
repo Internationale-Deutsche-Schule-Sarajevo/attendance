@@ -209,6 +209,18 @@ describe('daily_records — times only from the QR server (S02, G2)', () => {
   });
 });
 
+describe('audit F-07, F-18: admins and e-mail', () => {
+  it('an admin cannot demote or block another admin, nor change anyone\'s e-mail', async () => {
+    await seed('employees/dir1', employee('dir1', 'direktor@idss.ba', { role: 'admin' }, SEEDED_AT));
+    const other = doc(db('admin'), 'employees/dir1');
+    await assertFails(updateDoc(other, { role: 'employee', updatedAt: now() }));
+    await assertFails(updateDoc(other, { active: false, updatedAt: now() }));
+    await assertSucceeds(updateDoc(other, { department: 'Uprava', updatedAt: now() }));
+    await assertFails(updateDoc(doc(db('admin'), 'employees/empA'), { email: 'drugi@example.com', updatedAt: now() }));
+    await assertSucceeds(updateDoc(doc(db('admin'), 'employees/empA'), { role: 'admin', updatedAt: now() }));
+  });
+});
+
 describe('correction_requests', () => {
   it('employee files own request; status, note, target and timestamps are locked', async () => {
     const r = (id: string) => doc(db('employeeA'), `correction_requests/${id}`);
