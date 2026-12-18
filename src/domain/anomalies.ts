@@ -44,11 +44,11 @@ export const ANOMALY_LABELS: Record<AnomalyCode, string> = {
   RADNI_DAN_BEZ_EVIDENCIJE: 'Radni dan bez skeniranja i bez upisanog odsustva',
   ZAPIS_NEPOTPUN: 'Zapis nepotpun ili zahtijeva ispravku',
   CAS_KASNIO: 'Čas kasnio s početkom',
-  ODLAZAK_PRIJE_KRAJA_NASTAVE: 'Odlazak prije kraja zadnjeg časa',
+  ODLAZAK_PRIJE_KRAJA_NASTAVE: 'Izlazak prije kraja zadnjeg časa',
   IZLAZAK_TOKOM_CASA: 'Izlazak tokom vlastitog časa',
   NASTAVNI_DAN_BEZ_SKENIRANJA: 'Dan s nastavom bez skeniranja',
   KASNI_DOLAZAK: 'Kasni dolazak na posao',
-  RANIJI_ODLAZAK: 'Odlazak prije kraja radnog vremena',
+  RANIJI_ODLAZAK: 'Izlazak prije kraja radnog vremena',
 };
 
 export interface Anomaly {
@@ -152,7 +152,7 @@ export function detectDayAnomalies(input: DayCheckInput): Anomaly[] {
     if (workEnd && input.dayOver && last.eventType === 'IZLAZAK') {
       const t = sarajevoHHmm(last.serverTimestampIso);
       const early = toMin(workEnd) - toMin(t);
-      if (early > 0) push('RANIJI_ODLAZAK', uid, `Kraj rada u ${workEnd}, odlazak u ${t} — ${early} min ranije.`);
+      if (early > 0) push('RANIJI_ODLAZAK', uid, `Kraj rada u ${workEnd}, izlazak u ${t} — ${early} min ranije.`);
     }
 
     // S04 (DL-022): compare with the teacher's lessons of the day.
@@ -174,7 +174,7 @@ export function detectDayAnomalies(input: DayCheckInput): Anomaly[] {
         const isFinal = i === sorted.length - 1;
         if (isFinal) {
           if (input.dayOver && t < lastLesson.end) {
-            push('ODLAZAK_PRIJE_KRAJA_NASTAVE', uid, `Odlazak u ${t}, zadnji (${lastLesson.period}.) čas traje do ${lastLesson.end}.`);
+            push('ODLAZAK_PRIJE_KRAJA_NASTAVE', uid, `Izlazak u ${t}, zadnji (${lastLesson.period}.) čas traje do ${lastLesson.end}.`);
           }
           return;
         }

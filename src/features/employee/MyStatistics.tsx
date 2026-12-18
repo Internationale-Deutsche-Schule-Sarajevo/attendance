@@ -54,7 +54,7 @@ export function MyStatistics({ events }: { events: QrEventRecord[] }) {
                 <th className="py-2 pr-3">Dana</th>
                 <th className="py-2 pr-3">Vrijeme</th>
                 <th className="py-2 pr-3">Ø dolazak</th>
-                <th className="py-2">Ø odlazak</th>
+                <th className="py-2">Ø izlazak</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 tabular-nums">

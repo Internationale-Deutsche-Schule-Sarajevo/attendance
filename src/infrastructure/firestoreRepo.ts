@@ -15,6 +15,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { readFullBackup, writeBackupStatus } from './backupRepo';
+import { registrationName } from '../domain/registration';
 import {
   createInitialCategoryStates,
   getCurrentMonthKey,
@@ -90,7 +91,7 @@ export async function ensureEmployeeProfile(params: {
     const newProfile: EmployeeProfile = {
       uid: params.uid,
       email: params.email.trim().toLowerCase(),
-      fullName: params.displayName || params.email.split('@')[0],
+      fullName: registrationName(params.displayName, params.email),
       personCategory: 'ADMINISTRATIVNO_OSOBLJE',
       role: 'employee',
       recordingRegimeId: 'reg-redovno-08h',
@@ -322,27 +323,32 @@ export async function saveDailyRecordWithAudit(params: {
     const batch = writeBatch(db);
     const recordRef = doc(db, 'daily_records', params.nextRecord.recordId);
 
+    const changeItems =
+      params.changesSummary.length > 0
+        ? params.changesSummary
+        : [{ field: 'daily_record', prevVal: 'Prethodno stanje', nextVal: 'Ažuriran dnevni zapis' }];
+    const stamp = Date.now();
+    const rand = Math.random().toString(36).slice(2, 6);
+    const corrIds = changeItems.map((_, idx) => `corr-${stamp}-${idx}-${rand}`);
+    // Audit F-08 (DL-029): the rules accept the change only with its audit entry (lastAuditId).
     if (!params.previousRecord) {
       batch.set(recordRef, {
         ...params.nextRecord,
+        lastAuditId: corrIds[0],
         entryTimestamp: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
     } else {
       batch.update(recordRef, {
         ...params.nextRecord,
+        lastAuditId: corrIds[0],
         updatedAt: serverTimestamp(),
       });
     }
 
-    const changeItems =
-      params.changesSummary.length > 0
-        ? params.changesSummary
-        : [{ field: 'daily_record', prevVal: 'Prethodno stanje', nextVal: 'Ažuriran dnevni zapis' }];
-
     for (let idx = 0; idx < changeItems.length; idx += 1) {
       const ch = changeItems[idx];
-      const corrId = `corr-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+      const corrId = corrIds[idx];
       const auditDoc: AuditCorrection = {
         correctionId: corrId,
         targetType: 'DAILY_RECORD',
@@ -713,11 +719,12 @@ export async function lockMonthRecords(records: DailyRecord[], admin: EmployeePr
     for (let i = 0; i < records.length; i += 200) {
       const batch = writeBatch(db);
       for (const r of records.slice(i, i + 200)) {
+        const corrId = `lock-${Date.now().toString(36)}-${r.recordId}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 140);
         batch.update(doc(db, 'daily_records', r.recordId), {
           verificationStatus: 'VERIFICIRANO',
+          lastAuditId: corrId,
           updatedAt: serverTimestamp(),
         });
-        const corrId = `lock-${Date.now().toString(36)}-${r.recordId}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 140);
         const audit: AuditCorrection = {
           correctionId: corrId,
           targetType: 'DAILY_RECORD',

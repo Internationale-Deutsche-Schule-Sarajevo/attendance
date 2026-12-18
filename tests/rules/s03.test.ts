@@ -1,6 +1,6 @@
 /** Sprint 03: calendar of non-working days, push tokens, and the month lock write path. */
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { describe, it } from 'vitest';
 import { db, SEEDED_AT, seed, useRulesEnvironment } from './env';
 import { auditCorrection, DATE_KEY, dailyRecord, now } from './fixtures';
@@ -61,13 +61,11 @@ describe('Zaključaj mjesec write path', () => {
   const REC = `daily_records/empA_${DATE_KEY}`;
   it('admin sets VERIFICIRANO with an audit entry; management and employee cannot', async () => {
     await seed(REC, dailyRecord('empA', {}, SEEDED_AT));
-    await assertSucceeds(updateDoc(doc(db('admin'), REC), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
-    await assertSucceeds(
-      setDoc(
-        doc(db('admin'), 'audit_corrections/lock-1'),
-        auditCorrection('lock-1', 'admin1', { fieldChanged: 'verificationStatus', reason: 'Zaključavanje mjeseca 2026-12' }),
-      ),
-    );
+    const adminDb = db('admin');
+    const b = writeBatch(adminDb);
+    b.update(doc(adminDb, REC), { verificationStatus: 'VERIFICIRANO', lastAuditId: 'lock-1', updatedAt: now() });
+    b.set(doc(adminDb, 'audit_corrections/lock-1'), auditCorrection('lock-1', 'admin1', { fieldChanged: 'verificationStatus', reason: 'Zaključavanje mjeseca 2026-12' }));
+    await assertSucceeds(b.commit());
     await seed(`daily_records/empB_${DATE_KEY}`, dailyRecord('empB', {}, SEEDED_AT));
     await assertFails(updateDoc(doc(db('management'), `daily_records/empB_${DATE_KEY}`), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
     await assertFails(updateDoc(doc(db('employeeB'), `daily_records/empB_${DATE_KEY}`), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));

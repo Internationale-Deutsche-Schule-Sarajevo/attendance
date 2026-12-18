@@ -164,6 +164,17 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    // Audit F-08 (DL-029): an admin change of a daily record is accepted only together with a new
+    // audit_corrections entry by the same admin for that record, written in the same batch.
+    // Synthetic test people (uid "syn-…", never a real Firebase uid) are exempt.
+    function auditedRecordWrite(recordId, data) {
+      return data.employeeId.matches('syn-.*')
+        || ('lastAuditId' in data
+          && !exists(/databases/$(database)/documents/audit_corrections/$(data.lastAuditId))
+          && getAfter(/databases/$(database)/documents/audit_corrections/$(data.lastAuditId)).data.targetId == recordId
+          && getAfter(/databases/$(database)/documents/audit_corrections/$(data.lastAuditId)).data.correctedBy == request.auth.uid);
+    }
+
     function isValidDailyRecord(data) {
       return data.keys().hasAll([
           'recordId', 'employeeId', 'employeeName', 'personCategory', 'dateKey',
@@ -179,8 +190,10 @@ service cloud.firestore {
           'interruptionSummary', 'interruptionMinutes', 'fieldWorkSummary', 'fieldWorkMinutes',
           'standbySummary', 'standbyMinutes', 'absenceSummary', 'categoryStates',
           'completenessStatus', 'completenessFlags', 'verificationStatus',
-          'notes', 'evidenceRef', 'enteredBy', 'enteredByName', 'entryTimestamp', 'updatedAt'
+          'notes', 'evidenceRef', 'enteredBy', 'enteredByName', 'entryTimestamp', 'updatedAt',
+          'lastAuditId'
         ])
+        && (!('lastAuditId' in data) || isValidId(data.lastAuditId))
         && isValidId(data.recordId)
         && isValidId(data.employeeId)
         && data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 120
@@ -442,6 +455,13 @@ service cloud.firestore {
             && incoming().role == 'employee'
             && incoming().active == true
             && incoming().isSynthetic == false
+            // Audit F-05 (DL-029): category, regime and department are set by an admin, never by
+            // the person; the name is a plain name (letters, digits, space . ' _ -).
+            && incoming().personCategory == 'ADMINISTRATIVNO_OSOBLJE'
+            && incoming().recordingRegimeId == 'reg-redovno-08h'
+            && incoming().department == 'Opšti sektor'
+            && !incoming().keys().hasAny(['archived', 'sessionsValidAfter'])
+            && incoming().fullName.matches("^[\\p{L}0-9 .'_-]{2,80}$")
           )
         );
       allow update: if isValidId(employeeId)
@@ -457,10 +477,7 @@ service cloud.firestore {
             && !incoming().diff(existing()).affectedKeys().hasAny(['archived', 'sessionsValidAfter'])
             && (employeeId != request.auth.uid
               || (incoming().role == existing().role && incoming().active == existing().active)))
-          || (
-            isOwner(employeeId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'updatedAt'])
-          )
+          // Audit F-05 (DL-029): a person can no longer rename themselves; names are set by an admin.
         );
       allow delete: if false;
     }
@@ -495,9 +512,9 @@ service cloud.firestore {
         && incoming().serverTimestamp == request.time
         && incoming().createdAt == request.time
         // S02: QR_KOD events are written only by the QR server (service account, DL-018).
-        // An active admin may record an alternative entry, which is always marked as such.
-        && isAdmin()
-        && incoming().eventSource == 'ALTERNATIVNI_UNOS';
+        // Audit F-08 (DL-029): the app never writes alternative entries, so the admin path is
+        // closed (it allowed an admin an untraced entry for themself); the QR server is unaffected.
+        && false;
       allow update: if false;
       allow delete: if false;
     }
@@ -534,7 +551,8 @@ service cloud.firestore {
         && incoming().entryTimestamp == request.time
         && incoming().updatedAt == request.time
         // S02 (G2): times come only from the QR server; manual records only by an admin.
-        && isAdmin();
+        && isAdmin()
+        && auditedRecordWrite(recordId, incoming());
       allow update: if isValidId(recordId)
         && isActiveAccount()
         && isValidDailyRecord(incoming())
@@ -544,7 +562,8 @@ service cloud.firestore {
         && incoming().entryTimestamp == existing().entryTimestamp
         && incoming().updatedAt == request.time
         // S02 (G2): employees can no longer change their own working times.
-        && isAdmin();
+        && isAdmin()
+        && auditedRecordWrite(recordId, incoming());
       allow delete: if false;
     }
 

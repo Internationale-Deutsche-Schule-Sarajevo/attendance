@@ -137,6 +137,8 @@ export interface QrRejectedAttempt {
 
 export interface DailyRecord {
   recordId: string;
+  /** Audit F-08: the audit entry written with the last admin change. */
+  lastAuditId?: string;
   employeeId: string;
   employeeName: string;
   personCategory: PersonCategory;

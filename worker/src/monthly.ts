@@ -140,7 +140,7 @@ export function reportMail(to: string, monthKey: string, p: PersonMonth, _appUrl
     '',
     ...p.summary.map(([k, v]) => `${k}: ${v}`),
     '',
-    'Datum      Dolazak  Odlazak  Ukupno',
+    'Datum      Dolazak  Izlazak  Ukupno',
     ...p.days.map((d) => d.join('  ')),
     '',
     'IDSS Attendance — automatska poruka.',
@@ -163,7 +163,7 @@ ${p.summary.map(([k, v]) => `          <p style="margin: 0 0 5px 0;"><strong>${e
             <tr style="background:#f8fafc;text-align:left;">
               <th style="${cell}">Datum</th>
               <th style="${cell}">Dolazak</th>
-              <th style="${cell}">Odlazak</th>
+              <th style="${cell}">Izlazak</th>
               <th style="${cell}">Ukupno</th>
             </tr>
           </thead>

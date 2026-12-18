@@ -233,7 +233,7 @@ export function EmployeeWorkspace({
                       <p className="text-xl md:text-4xl font-extrabold text-[#000000]">{arrival ? formatIsoToSarajevoHHmm(arrival.serverTimestampIso) : '--:--'}</p>
                     </div>
                     <div>
-                      <p className="text-xs md:text-sm text-slate-600">Odlazak</p>
+                      <p className="text-xs md:text-sm text-slate-600">Izlazak</p>
                       <p className="text-xl md:text-4xl font-extrabold text-[#000000]">{departure ? formatIsoToSarajevoHHmm(departure.serverTimestampIso) : '--:--'}</p>
                     </div>
                     <div>

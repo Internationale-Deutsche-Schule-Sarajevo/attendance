@@ -3,7 +3,7 @@
  * deviation from it is proven to fail (E-20: refusals included, not only the happy path).
  */
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, updateDoc, writeBatch } from 'firebase/firestore';
 import { describe, it } from 'vitest';
 import { db, SEEDED_AT, seed, useRulesEnvironment } from './env';
 import {
@@ -27,16 +27,27 @@ const REC = `daily_records/empA_${DATE_KEY}`;
 
 describe('employees — self-registration (DL-009 first-admin path)', () => {
   const self = () => doc(db('newcomer'), 'employees/new1');
+  const reg = { recordingRegimeId: 'reg-redovno-08h', fullName: 'Novi Zaposlenik' };
 
   it('a verified @idss.ba newcomer registers as employee', async () => {
-    await assertSucceeds(setDoc(self(), employee('new1', 'novi@idss.ba')));
+    await assertSucceeds(setDoc(self(), employee('new1', 'novi@idss.ba', reg)));
+  });
+  it('audit F-05: a newcomer cannot pick category, regime, department or a fake name', async () => {
+    const mk = (o: Record<string, unknown>) => setDoc(self(), employee('new1', 'novi@idss.ba', { ...reg, ...o }));
+    await assertFails(mk({ personCategory: 'UPRAVA' }));
+    await assertFails(mk({ recordingRegimeId: 'reg-fleks' }));
+    await assertFails(mk({ department: 'Uprava' }));
+    await assertFails(mk({ archived: false }));
+    await assertFails(mk({ fullName: '<b>Direktor</b>' }));
+    await assertFails(mk({ fullName: 'x' }));
+    await assertSucceeds(mk({ fullName: "Ana-Marija O'Neil Čučić" }));
   });
   it('refused: another uid, another e-mail, inactive, synthetic, old timestamp', async () => {
-    await assertFails(setDoc(doc(db('newcomer'), 'employees/x9'), employee('x9', 'novi@idss.ba')));
-    await assertFails(setDoc(self(), employee('new1', 'drugi@idss.ba')));
-    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { active: false })));
-    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { isSynthetic: true })));
-    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { createdAt: PAST })));
+    await assertFails(setDoc(doc(db('newcomer'), 'employees/x9'), employee('x9', 'novi@idss.ba', reg)));
+    await assertFails(setDoc(self(), employee('new1', 'drugi@idss.ba', reg)));
+    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { ...reg, active: false })));
+    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { ...reg, isSynthetic: true })));
+    await assertFails(setDoc(self(), employee('new1', 'novi@idss.ba', { ...reg, createdAt: PAST })));
   });
   it('refused for outsider, look-alike domain, unverified and anonymous', async () => {
     await assertFails(setDoc(doc(db('outsider'), 'employees/out1'), employee('out1', 'user@example.com')));
@@ -49,8 +60,8 @@ describe('employees — self-registration (DL-009 first-admin path)', () => {
 });
 
 describe('employees — updates', () => {
-  it('employee changes own fullName only', async () => {
-    await assertSucceeds(updateDoc(doc(db('employeeA'), 'employees/empA'), { fullName: 'Ana Anić', updatedAt: now() }));
+  it('audit F-05: an employee can no longer rename themselves', async () => {
+    await assertFails(updateDoc(doc(db('employeeA'), 'employees/empA'), { fullName: 'Direktor Škole', updatedAt: now() }));
   });
   it('employee cannot change own role, active, regime or department', async () => {
     const me = doc(db('employeeA'), 'employees/empA');
@@ -118,9 +129,12 @@ describe('qr_events — server only (S02); admin alternative entry', () => {
       setDoc(doc(db('employeeA'), 'qr_events/ev-4'), qrEvent('ev-4', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
     );
   });
-  it('an active admin records an alternative entry; deactivated admin and management cannot', async () => {
-    await assertSucceeds(
+  it('audit F-08: nobody writes an alternative entry from the app (admin included)', async () => {
+    await assertFails(
       setDoc(doc(db('admin'), 'qr_events/ev-9'), qrEvent('ev-9', 'empA', { eventSource: 'ALTERNATIVNI_UNOS' })),
+    );
+    await assertFails(
+      setDoc(doc(db('admin'), 'qr_events/ev-12'), qrEvent('ev-12', 'admin1', { eventSource: 'ALTERNATIVNI_UNOS' })),
     );
     for (const who of ['inactiveAdmin', 'management'] as const) {
       await assertFails(
@@ -159,11 +173,39 @@ describe('daily_records — times only from the QR server (S02, G2)', () => {
     await assertFails(updateDoc(mine, { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
     await assertFails(updateDoc(mine, { notes: 'x', updatedAt: now() }));
   });
+  // Audit F-08 (DL-029): every admin change carries its own audit entry in the same batch.
+  const withAudit = (
+    id: string,
+    write: (b: ReturnType<typeof writeBatch>, fs: ReturnType<typeof db>) => void,
+    audit = auditCorrection(id, 'admin1'),
+  ) => {
+    const fs = db('admin');
+    const b = writeBatch(fs);
+    write(b, fs);
+    b.set(doc(fs, `audit_corrections/${id}`), audit);
+    return b.commit();
+  };
   it('admin creates a manual record and verifies; identity fields stay locked; management cannot', async () => {
-    await assertSucceeds(setDoc(doc(db('admin'), REC), dailyRecord('empA', { enteredBy: 'admin1' })));
-    await assertSucceeds(updateDoc(doc(db('admin'), REC), { verificationStatus: 'VERIFICIRANO', updatedAt: now() }));
+    const ref = doc(db('admin'), REC);
+    await assertSucceeds(withAudit('a1', (b, fs) => b.set(doc(fs, ref.path), dailyRecord('empA', { enteredBy: 'admin1', lastAuditId: 'a1' }))));
+    await assertSucceeds(withAudit('a2', (b, fs) => b.update(doc(fs, ref.path), { verificationStatus: 'VERIFICIRANO', lastAuditId: 'a2', updatedAt: now() })));
     await assertFails(updateDoc(doc(db('admin'), REC), { dateKey: '2026-12-16', updatedAt: now() }));
     await assertFails(updateDoc(doc(db('management'), REC), { notes: 'x', updatedAt: now() }));
+  });
+  it('audit F-08: an admin change without its audit entry is refused (own record included)', async () => {
+    const ref = doc(db('admin'), REC);
+    await assertFails(setDoc(ref, dailyRecord('empA', { enteredBy: 'admin1' })));
+    await assertFails(setDoc(ref, dailyRecord('empA', { enteredBy: 'admin1', lastAuditId: 'missing' })));
+    // audit entry for another record, or reusing an existing entry, does not count
+    await assertFails(withAudit('a3', (b, fs) => b.set(doc(fs, ref.path), dailyRecord('empA', { lastAuditId: 'a3' })), auditCorrection('a3', 'admin1', { targetId: 'empB_x' })));
+    await assertSucceeds(withAudit('a4', (b, fs) => b.set(doc(fs, ref.path), dailyRecord('empA', { lastAuditId: 'a4' }))));
+    await assertFails(updateDoc(ref, { notes: 'tiho', lastAuditId: 'a4', updatedAt: now() }));
+    await assertFails(updateDoc(ref, { notes: 'tiho', updatedAt: now() }));
+    const own = doc(db('admin'), `daily_records/admin1_${DATE_KEY}`);
+    await assertFails(setDoc(own, dailyRecord('admin1', { workEnd: '18:00' })));
+    await assertSucceeds(
+      withAudit('a5', (b, fs) => b.set(doc(fs, own.path), dailyRecord('admin1', { workEnd: '18:00', lastAuditId: 'a5' })), auditCorrection('a5', 'admin1', { targetId: `admin1_${DATE_KEY}`, employeeId: 'admin1' })),
+    );
   });
 });
 

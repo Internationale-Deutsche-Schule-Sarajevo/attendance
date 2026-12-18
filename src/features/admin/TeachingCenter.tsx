@@ -169,7 +169,7 @@ function ControlSection({ employees, regimes, control }: { employees: EmployeePr
     [anomalies],
   );
 
-  const headers = ['Nastavnik', 'Dana s nastavom', 'Časova', 'Dana kašnjenja', 'Kašnjenje ukupno (min)', 'Raniji odlazak', 'Izlazak tokom časa', 'Bez skeniranja'];
+  const headers = ['Nastavnik', 'Dana s nastavom', 'Časova', 'Dana kašnjenja', 'Kašnjenje ukupno (min)', 'Raniji izlazak', 'Izlazak tokom časa', 'Bez skeniranja'];
   const tableRows = rows.map((r) => [r.fullName, r.lessonDays, r.lessons, r.lateDays, r.lateMinutes, r.earlyDepartures, r.exitsDuringLessons, r.daysWithoutScan]);
   const slug = `IDSS_Kontrola_nastave_${monthKey}`;
 
@@ -604,7 +604,7 @@ export const INVITE_TEXT = `Poštovane kolegice i kolege,
 4. Dodajte aplikaciju na početni ekran telefona (Android: meni → „Dodaj na početni ekran“; iPhone: Dijeli → „Dodaj na početni zaslon“).
 5. Uključite obavijesti u kartici „Mjesečni izvještaj“.
 
-Dolazak i odlazak bilježite skeniranjem QR koda na ulazu u školu. Za pitanja se obratite upravi.`;
+Dolazak i izlazak bilježite skeniranjem QR koda na ulazu u školu. Za pitanja se obratite upravi.`;
 
 function InviteBox({ pending }: { pending: Array<{ email: string }> }) {
   const [copied, setCopied] = useState<string | null>(null);

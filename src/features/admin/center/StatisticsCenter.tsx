@@ -44,7 +44,7 @@ const COLUMNS: Array<{ key: SortKey; label: string; value: (r: PersonStats | Sta
   { key: 'workedMinutes', label: 'Radno vrijeme', value: (r) => hoursLabel(r.workedMinutes) },
   { key: 'normMinutes', label: 'Norma (ostalo osoblje)', value: (r) => (r.normMinutes > 0 ? hoursLabel(r.normMinutes) : '—') },
   { key: 'lessonsLate', label: 'Časova kasnilo', value: (r) => r.lessonsLate },
-  { key: 'earlyDepartures', label: 'Raniji odlazak', value: (r) => r.earlyDepartures },
+  { key: 'earlyDepartures', label: 'Raniji izlazak', value: (r) => r.earlyDepartures },
   { key: 'exitsDuringLessons', label: 'Izlazak tokom časa', value: (r) => r.exitsDuringLessons },
   { key: 'requests', label: 'Zahtjevi (odobreno)', value: (r) => `${r.requests} (${r.requestsApproved})` },
   { key: 'rejectedScans', label: 'Odbijeni skenovi', value: (r) => r.rejectedScans },
