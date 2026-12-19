@@ -99,7 +99,7 @@ SUPERSEDED.
   No source file imports them (checked 2026-12-15). They are removed in Sprint 00.
 
 ## DL-012 — Open institutional decisions before go-live
-- **Date:** 2026-12-15 — **Status:** OPEN (Director / IDSS management / legal counsel)
+- **Date:** 2026-12-15 — **Status:** DECIDED 2026-12-19 by the Director (see "Decisions" below); (a), (d), (e) wait on the data protection officer
 - (a) archive retention beyond the mandatory 5 years for external workers (Član 5(2));
 - (b) expansion of Član 8(3) normalized teaching forms (`05_NORMIRANI_RAD`);
 - (c) Član 9(1)–9(2) automatic end-of-day shift closing (e.g. Cloud Scheduler 23:55
@@ -108,6 +108,15 @@ SUPERSEDED.
 - (e) legal counsel review of `Uslovi korištenja`, `Politika privatnosti`,
   `Politika kolačića` (`src/features/legal/LegalDocumentsModal.tsx`).
 - Not needed to start Sprints 00–04; needed before the go-live sprint.
+- **Decisions (Director, 2026-12-19):**
+  - (a) No automatic deletion; the data protection officer sets the retention period. Monthly
+    backup files are kept on the school computer.
+  - (b) Not now: presence by QR + timetable stays; revisit after the first month in use.
+  - (c) No invented exit time: an unclosed day stays "Nepotpuno", the 18:00 check notifies, the
+    person files a correction request or an admin corrects it with an audit entry (current behaviour).
+  - (d) Both: in-app confirmation and a signed printed copy kept by the school, until the data
+    protection officer / legal counsel confirms the electronic confirmation alone is valid.
+  - (e) The three legal texts go to the data protection officer for review (note prepared for the Director).
 
 ## DL-013 — Repository visibility and push identity
 - **Date:** 2026-12-15 — **Status:** ACCEPTED (Director, 2026-12-15)
