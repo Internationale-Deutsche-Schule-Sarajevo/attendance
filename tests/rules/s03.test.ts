@@ -78,6 +78,7 @@ describe('audit F-14: the wall screen account', () => {
     const { correctionRequest } = await import('./fixtures');
     await assertFails(setDoc(doc(db('employeeA'), 'correction_requests/k1'), correctionRequest('k1', 'empA')));
     await assertFails(setDoc(doc(db('employeeA'), 'push_tokens/k1'), token('k1', 'empA')));
-    await assertSucceeds(setDoc(doc(db('employeeB'), 'correction_requests/b1'), correctionRequest('b1', 'empB')));
+    const ok = (await import('./fixtures')).recentRequest('empB');
+    await assertSucceeds(setDoc(doc(db('employeeB'), `correction_requests/${ok.id}`), ok.data));
   });
 });

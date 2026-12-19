@@ -12,6 +12,18 @@ type Ts = FieldValue | Timestamp;
 type Doc = Record<string, unknown>;
 
 export const DATE_KEY = '2026-12-15';
+
+/** A date key `days` before today (UTC) — correction requests are accepted only for the last 62 days (F-14). */
+export function recentDateKey(days = 1): string {
+  return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** A valid new correction request of `employeeId` for a recent day, in slot `slot` (1–3). */
+export function recentRequest(employeeId: string, slot = 1, days = 1, overrides: Doc = {}): { id: string; data: Doc } {
+  const d = recentDateKey(days);
+  const id = `${employeeId}_${d}-${slot}`;
+  return { id, data: correctionRequest(id, employeeId, { dateKey: d, dailyRecordId: `${employeeId}_${d}`, ...overrides }) };
+}
 export const MONTH_KEY = '2026-12';
 
 /** `serverTimestamp()` shorthand for writes evaluated against `request.time`. */

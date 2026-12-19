@@ -215,7 +215,7 @@ export async function notifyCorrectionRequest(
   body: unknown,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const requestId = (body as { requestId?: unknown } | null)?.requestId;
-  if (typeof requestId !== 'string' || !/^req-[a-z0-9-]{5,60}$/.test(requestId)) {
+  if (typeof requestId !== 'string' || !/^(req-[a-z0-9-]{5,60}|[A-Za-z0-9]{1,128}_\d{4}-\d{2}-\d{2}-[1-3])$/.test(requestId)) {
     return { status: 400, body: { error: 'Neispravan zahtjev.' } };
   }
   const req = await ctx.db.get(`correction_requests/${requestId}`);

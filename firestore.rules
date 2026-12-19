@@ -229,6 +229,11 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function dayOf(dateKey) {
+      let p = dateKey.split('-');
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2]));
+    }
+
     function isValidCorrectionRequest(data) {
       return data.keys().hasAll([
           'requestId', 'employeeId', 'employeeName', 'dailyRecordId', 'dateKey',
@@ -589,6 +594,10 @@ service cloud.firestore {
         && incoming().requestId == requestId
         && incoming().employeeId == request.auth.uid
         && incoming().dailyRecordId == incoming().employeeId + '_' + incoming().dateKey
+        // Audit F-14 (DL-029): at most 3 requests per person and day (fixed ids), last 62 days only.
+        && requestId.matches(incoming().dailyRecordId + '-[1-3]')
+        && dayOf(incoming().dateKey) <= request.time
+        && dayOf(incoming().dateKey) > request.time - duration.value(62, 'd')
         && incoming().status == 'PODNESEN'
         && incoming().adminNote == ''
         && incoming().resolvedBy == ''

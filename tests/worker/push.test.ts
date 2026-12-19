@@ -122,6 +122,14 @@ describe('POST /api/push/correction', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('audit F-14: the new per-day request ids are accepted', async () => {
+    await req('empA_2026-12-15-2');
+    const r = await call('POST', '/api/push/correction', { token: await idToken('empA'), body: { requestId: 'empA_2026-12-15-2' }, send });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ sent: 1 });
+    expect((await call('POST', '/api/push/correction', { token: await idToken('empA'), body: { requestId: 'empA_2026-12-15-4' }, send })).status).toBe(400);
+  });
+
   it("someone else's, old, handled or unknown request → 404/400, no push", async () => {
     await req('req-2-abcde');
     await req('req-3-abcde', { createdAt: new Date(clock.ms - 60 * 60_000) });

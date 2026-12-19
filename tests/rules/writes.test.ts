@@ -8,6 +8,7 @@ import { describe, it } from 'vitest';
 import { db, SEEDED_AT, seed, useRulesEnvironment } from './env';
 import {
   auditCorrection,
+  recentRequest,
   correctionRequest,
   DATE_KEY,
   dailyRecord,
@@ -221,10 +222,30 @@ describe('audit F-07, F-18: admins and e-mail', () => {
   });
 });
 
+describe('audit F-14: correction request limits', () => {
+  it('3 per person and day, only fixed ids, only the last 62 days', async () => {
+    const r = (id: string) => doc(db('employeeA'), `correction_requests/${id}`);
+    for (const n of [1, 2, 3]) {
+      const q = recentRequest('empA', n);
+      await assertSucceeds(setDoc(r(q.id), q.data));
+    }
+    const fourth = recentRequest('empA', 4);
+    await assertFails(setDoc(r(fourth.id), fourth.data));
+    const again = recentRequest('empA', 1);
+    await assertFails(setDoc(r(again.id), again.data));
+    await assertFails(setDoc(r('req-free-id'), { ...recentRequest('empA', 1, 2).data, requestId: 'req-free-id' }));
+    const old = recentRequest('empA', 1, 70);
+    await assertFails(setDoc(r(old.id), old.data));
+    const future = recentRequest('empA', 1, -3);
+    await assertFails(setDoc(r(future.id), future.data));
+  });
+});
+
 describe('correction_requests', () => {
   it('employee files own request; status, note, target and timestamps are locked', async () => {
     const r = (id: string) => doc(db('employeeA'), `correction_requests/${id}`);
-    await assertSucceeds(setDoc(r('q1'), correctionRequest('q1', 'empA')));
+    const ok = recentRequest('empA');
+    await assertSucceeds(setDoc(r(ok.id), ok.data));
     await assertFails(setDoc(r('q2'), correctionRequest('q2', 'empA', { status: 'ODOBREN' })));
     await assertFails(setDoc(r('q3'), correctionRequest('q3', 'empA', { adminNote: 'samoodobreno' })));
     await assertFails(setDoc(r('q4'), correctionRequest('q4', 'empA', { dailyRecordId: `empB_${DATE_KEY}` })));

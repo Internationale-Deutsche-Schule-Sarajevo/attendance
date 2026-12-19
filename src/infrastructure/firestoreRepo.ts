@@ -238,14 +238,20 @@ export async function submitCorrectionRequest(params: {
   description: string;
   requestedChange: string;
 }): Promise<string> {
-  const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const path = `correction_requests/${requestId}`;
+  // Audit F-14 (DL-029): at most 3 requests per person and day, only for the last 62 days.
+  const ageDays = (Date.parse(`${getTodaySarajevoDateKey()}T00:00:00Z`) - Date.parse(`${params.dateKey}T00:00:00Z`)) / 86_400_000;
+  if (!(ageDays >= 0 && ageDays < 62)) {
+    throw new Error('Zahtjev se može poslati samo za današnji dan ili posljednja 62 dana.');
+  }
+  const base = `${params.employee.uid}_${params.dateKey}`;
+  let requestId = `${base}-1`;
+  const path = `correction_requests/${base}`;
   try {
-    const payload: CorrectionRequest = {
-      requestId,
+    const payload = (id: string): CorrectionRequest => ({
+      requestId: id,
       employeeId: params.employee.uid,
       employeeName: params.employee.fullName,
-      dailyRecordId: `${params.employee.uid}_${params.dateKey}`,
+      dailyRecordId: base,
       dateKey: params.dateKey,
       description: params.description,
       requestedChange: params.requestedChange,
@@ -254,12 +260,21 @@ export async function submitCorrectionRequest(params: {
       resolvedBy: '',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    };
-    await setDoc(doc(db, 'correction_requests', requestId), payload);
+    });
+    // Slots 1–3; a taken slot is refused by the rules, so the next one is tried.
+    for (let n = 1; n <= 3; n += 1) {
+      requestId = `${base}-${n}`;
+      try {
+        await setDoc(doc(db, 'correction_requests', requestId), payload(requestId));
+        return requestId;
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'permission-denied') throw error;
+      }
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
-  return requestId;
+  throw new Error('Za ovaj dan su već poslana 3 zahtjeva za ispravku. Sačekajte odgovor administratora.');
 }
 
 export async function fetchCorrectionRequests(employeeId?: string, maxItems = 100): Promise<CorrectionRequest[]> {
