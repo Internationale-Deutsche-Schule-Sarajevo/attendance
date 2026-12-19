@@ -447,7 +447,7 @@ export function AdminWorkspace({
                     {incompleteRecords.length}
                   </p>
                   <p className="mt-1 text-xs text-slate-600 tabular-nums">
-                    Čeka verifikaciju ukupno: {pendingReviewRecords.length}
+                    Dana u nezaključenom mjesecu: {pendingReviewRecords.length}
                   </p>
                 </div>
               </div>

@@ -253,10 +253,9 @@ export function evaluateDailyCompleteness(params: {
     flags.push('Sukobljene kategorije: zabilježeno cjelodnevno odsustvo uz postojeće QR prisustvo.');
   }
 
+  // DL-019: a QR-recorded day is valid without an admin click, so "not yet verified" is no warning.
   if (params.verificationStatus === 'ZAHTIJEVA_ISPRAVKU') {
     flags.push('Zapis je označen da zahtijeva administrativnu ispravku.');
-  } else if (params.verificationStatus === 'NIJE_VERIFICIRANO') {
-    flags.push('Zapis čeka administrativnu verifikaciju.');
   }
 
   let status: CompletenessStatus = 'KOMPLETNO';
@@ -272,11 +271,25 @@ export function evaluateDailyCompleteness(params: {
     flags.some((f) => f.includes('Nedostaje') || f.includes('nije zatvorena') || f.includes('nije uneseno') || f.includes('nije unesena'))
   ) {
     status = 'NEPOTPUNO';
-  } else if (params.verificationStatus !== 'VERIFICIRANO') {
-    status = 'U_OBRADI';
   }
 
   return { status, flags };
+}
+
+const LEGACY_VERIFICATION_FLAG = 'Zapis čeka administrativnu verifikaciju.';
+
+/**
+ * Records written before DL-019 was applied carry the old "waiting for verification" flag and
+ * status U_OBRADI; they are read as the current rules would have written them.
+ */
+export function normalizeDailyRecord(rec: DailyRecord): DailyRecord {
+  const flags = Array.isArray(rec.completenessFlags) ? rec.completenessFlags : [];
+  if (rec.completenessStatus !== 'U_OBRADI' && !flags.includes(LEGACY_VERIFICATION_FLAG)) return rec;
+  return {
+    ...rec,
+    completenessFlags: flags.filter((f) => f !== LEGACY_VERIFICATION_FLAG),
+    completenessStatus: rec.completenessStatus === 'U_OBRADI' ? 'KOMPLETNO' : rec.completenessStatus,
+  };
 }
 
 export function getTodaySarajevoDateKey(): string {

@@ -131,3 +131,25 @@ describe('Zaključaj mjesec (DL-019)', () => {
     });
   });
 });
+
+describe('DL-019: a QR-recorded day needs no verification click', async () => {
+  const { evaluateDailyCompleteness, normalizeDailyRecord, createInitialCategoryStates } = await import('../../src/domain/attendanceLogic');
+  it('a closed, valid day is complete without the old "waiting for verification" message', () => {
+    const ev = (eventType: 'DOLAZAK' | 'IZLAZAK', iso: string) =>
+      ({ eventId: iso, employeeId: 'e', dateKey: '2026-12-15', eventType, serverTimestampIso: iso }) as never;
+    const r = evaluateDailyCompleteness({
+      events: [ev('DOLAZAK', '2026-12-15T07:00:00.000Z'), ev('IZLAZAK', '2026-12-15T15:00:00.000Z')],
+      workStart: '08:00', workEnd: '16:00', totalWorkingMinutes: 480, hasRecordedTotalTime: true,
+      interruptionMinutes: 0, fieldWorkMinutes: 0, standbyMinutes: 0,
+      categoryStates: createInitialCategoryStates(), verificationStatus: 'NIJE_VERIFICIRANO',
+    });
+    expect(r.flags.join(' ')).not.toContain('čeka administrativnu verifikaciju');
+    expect(r.status).not.toBe('U_OBRADI');
+  });
+  it('old stored records are read without the old message and as complete', () => {
+    const old = { completenessStatus: 'U_OBRADI', completenessFlags: ['Zapis čeka administrativnu verifikaciju.'] } as never;
+    expect(normalizeDailyRecord(old)).toMatchObject({ completenessStatus: 'KOMPLETNO', completenessFlags: [] });
+    const bad = { completenessStatus: 'NEPOTPUNO', completenessFlags: ['Nedostaje izlazak.', 'Zapis čeka administrativnu verifikaciju.'] } as never;
+    expect(normalizeDailyRecord(bad)).toMatchObject({ completenessStatus: 'NEPOTPUNO', completenessFlags: ['Nedostaje izlazak.'] });
+  });
+});

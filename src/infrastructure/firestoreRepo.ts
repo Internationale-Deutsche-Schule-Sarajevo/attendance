@@ -20,6 +20,7 @@ import {
   createInitialCategoryStates,
   getCurrentMonthKey,
   getTodaySarajevoDateKey,
+  normalizeDailyRecord,
 } from '../domain/attendanceLogic';
 import {
   db,
@@ -199,7 +200,7 @@ export async function fetchEmployeeDailyRecords(employeeId: string, maxItems = 6
     const q = query(collection(db, path), where('employeeId', '==', employeeId), limit(maxItems));
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => d.data() as DailyRecord)
+      .map((d) => normalizeDailyRecord(d.data() as DailyRecord))
       .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -212,7 +213,7 @@ export async function fetchAllDailyRecords(maxItems = 200): Promise<DailyRecord[
     const q = query(collection(db, path), limit(maxItems));
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => d.data() as DailyRecord)
+      .map((d) => normalizeDailyRecord(d.data() as DailyRecord))
       .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -689,7 +690,7 @@ export async function fetchAttendanceRange(from: string, to: string): Promise<At
     fetchByDateRange<QrEventRecord>('qr_events', from, to),
     fetchByDateRange<QrRejectedAttempt>('qr_rejected_attempts', from, to),
   ]);
-  return { records, events, rejected };
+  return { records: records.map(normalizeDailyRecord), events, rejected };
 }
 
 /** First day of the previous month → today: what the admin screens load at start. */

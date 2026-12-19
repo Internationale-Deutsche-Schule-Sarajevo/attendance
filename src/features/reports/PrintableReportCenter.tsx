@@ -214,7 +214,7 @@ export function PrintableReportCenter({
         r.employeeName,
         COMPLETENESS_LABELS[r.completenessStatus],
         VERIFICATION_LABELS[r.verificationStatus],
-        r.completenessFlags.join(' | ') || 'Čeka verifikaciju',
+        r.completenessFlags.join(' | ') || 'Treba provjeriti',
       ]);
       return {
         title: info.title,
