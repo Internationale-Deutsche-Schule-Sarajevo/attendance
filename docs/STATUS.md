@@ -1,8 +1,8 @@
 # STATUS — IDSS Attendance
 
-**Updated:** 2026-12-17
+**Updated:** 2026-12-19
 **Commander:** v1.11.0
-**Current sprint:** Sprint 06 (wall screen, DL-027) DEPLOYED 2026-12-17; tablet setup by the Director pending. Sprint 05 deployed 2026-12-16/17 (Worker now e9832f70).
+**Current sprint:** Security audit remediation DONE (DL-029, CONDITIONAL PASS 2026-12-19). Next: go-live (roadmap "Go-live" row): live scan with a real account, DL-012 (a)–(e), wall tablet at the entrance, staff invitations, tag `v1.0.0`.
 **Repository:** `github.com/Internationale-Deutsche-Schule-Sarajevo/attendance` — public
 (DL-013); `main` up to date; CI and Commander Project Guard green.
 Push identity: owner account via `gh` (signed in 2026-12-15).
